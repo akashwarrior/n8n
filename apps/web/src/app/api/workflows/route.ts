@@ -12,10 +12,10 @@ export async function GET(req: NextRequest) {
       orderBy = "desc",
       orderByField = "createdAt",
       projectId = null,
-    } = Object.fromEntries(
-      req.nextUrl.searchParams.entries()
-    ) as Partial<PaginatedParams & { projectId: string }>;
-    
+    } = Object.fromEntries(req.nextUrl.searchParams.entries()) as Partial<
+      PaginatedParams & { projectId: string }
+    >;
+
     const userId = req.headers.get("x-user-id") as string;
 
     const workflows = await prisma.workflows.findMany({
@@ -51,9 +51,21 @@ export async function GET(req: NextRequest) {
 export async function POST(req: Request) {
   try {
     const data = (await req.json()) as WorkflowCreateInput;
+    const userId = req.headers.get("x-user-id") as string;
 
     const workflow = await prisma.workflows.create({
-      data: data,
+      data: {
+        ...data,
+        nodes: data.nodes as any, // TODO: fix this
+        edges: data.edges as any,
+        projectId: undefined,
+        project: {
+          connect: {
+            id: data.projectId,
+            userId,
+          },
+        },
+      },
     });
 
     return Response.json(workflow);
