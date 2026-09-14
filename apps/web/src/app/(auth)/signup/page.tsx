@@ -1,18 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { signUp } from "@/lib/auth-client";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { signUp, signIn } from "@/lib/auth-client";
 import { toast } from "sonner";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-  FieldSeparator,
-} from "@/components/ui/field";
+import { IconEye, IconEyeOff } from "@tabler/icons-react";
 
 type Errors = {
   name?: string;
@@ -22,17 +18,18 @@ type Errors = {
 };
 
 export default function SignupPage() {
-  const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [isLoading, setIsLoading] = useState(false);
 
   const validate = () => {
     if (name.length < 3) {
-      setErrors({ ...errors, name: "Name must be at least 3 characters long" });
+      setErrors({ ...errors, name: "Name must be at least 3 characters" });
       return false;
     }
     if (!email.includes("@") || !email.includes(".")) {
@@ -42,7 +39,7 @@ export default function SignupPage() {
     if (password.length < 8) {
       setErrors({
         ...errors,
-        password: "Password must be at least 8 characters long",
+        password: "Password must be at least 8 characters",
       });
       return false;
     }
@@ -50,31 +47,38 @@ export default function SignupPage() {
       setErrors({ ...errors, confirmPassword: "Passwords do not match" });
       return false;
     }
-
     setErrors({});
-
     return true;
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!validate()) {
-      return;
-    }
+    if (!validate()) return;
+
     await signUp.email(
+      { name, email, password, callbackURL: "/" },
       {
-        name,
-        email,
-        password,
-        callbackURL: "/",
-      },
-      {
-        onRequest: () => {
-          setIsLoading(true);
-        },
+        onRequest: () => setIsLoading(true),
         onSuccess: () => {
           setIsLoading(false);
-          toast.success("Account created successfully");
+          toast.success("Account created");
+        },
+        onError: ({ error }) => {
+          setIsLoading(false);
+          toast.error(error.message);
+        },
+      },
+    );
+  };
+
+  const handleGoogleSignup = async () => {
+    await signIn.social(
+      { provider: "google", callbackURL: "/" },
+      {
+        onRequest: () => setIsLoading(true),
+        onSuccess: () => {
+          setIsLoading(false);
+          toast.success("Signed up successfully");
         },
         onError: ({ error }) => {
           setIsLoading(false);
@@ -85,114 +89,154 @@ export default function SignupPage() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-      <FieldGroup>
-        <div className="flex flex-col items-center gap-1 text-center">
-          <h1 className="text-2xl font-bold">Create your account</h1>
-          <p className="text-muted-foreground text-sm text-balance">
-            Fill in the form below to create your account
-          </p>
-        </div>
-        <Field>
-          <FieldLabel htmlFor="name">Full Name</FieldLabel>
+    <div className="rounded-xl border border-border bg-card p-8 shadow-sm">
+      <div className="mb-8 space-y-2">
+        <h1 className="text-2xl font-medium tracking-tight">create account</h1>
+        <p className="text-sm text-muted-foreground">
+          get started with n8n in seconds
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="name" className="text-sm font-medium">
+            Name
+          </Label>
           <Input
             id="name"
             type="text"
-            placeholder="John Doe"
+            placeholder="your name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
+            className="h-10"
           />
           {errors.name && (
-            <FieldDescription className="text-red-500">
-              {errors.name}
-            </FieldDescription>
+            <p className="text-xs text-destructive">{errors.name}</p>
           )}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="email" className="text-sm font-medium">
+            Email
+          </Label>
           <Input
             id="email"
             type="email"
-            placeholder="m@example.com"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
+            className="h-10"
           />
-          <FieldDescription>
-            We&apos;ll use this to contact you. We will not share your email
-            with anyone else.
-          </FieldDescription>
           {errors.email && (
-            <FieldDescription className="text-red-500">
-              {errors.email}
-            </FieldDescription>
+            <p className="text-xs text-destructive">{errors.email}</p>
           )}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="password">Password</FieldLabel>
-          <Input
-            id="password"
-            type="password"
-            placeholder="********"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          <FieldDescription>
-            Must be at least 8 characters long.
-          </FieldDescription>
-          {errors.password && (
-            <FieldDescription className="text-red-500">
-              {errors.password}
-            </FieldDescription>
-          )}
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="confirm-password">Confirm Password</FieldLabel>
-          <Input
-            id="confirm-password"
-            type="password"
-            placeholder="********"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-          />
-          <FieldDescription>Please confirm your password.</FieldDescription>
-          {errors.confirmPassword && (
-            <FieldDescription className="text-red-500">
-              {errors.confirmPassword}
-            </FieldDescription>
-          )}
-        </Field>
-        <Field>
-          <Button type="submit" disabled={isLoading}>
-            {isLoading ? "Creating account..." : "Create Account"}
-          </Button>
-        </Field>
-        <FieldSeparator>Or continue with</FieldSeparator>
-        <Field>
-          <Button variant="outline" type="button">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-              <path
-                d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"
-                fill="currentColor"
-              />
-            </svg>
-            Sign up with Google
-          </Button>
-          <FieldDescription className="px-6 text-center">
-            Already have an account?{" "}
-            <button
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="password" className="text-sm font-medium">
+            Password
+          </Label>
+          <div className="relative">
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="min. 8 characters"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className="h-10 pr-10"
+            />
+            <Button
               type="button"
-              onClick={() => router.back()}
-              className="underline underline-offset-4"
+              variant="ghost"
+              size="sm"
+              className="absolute right-0 top-0 h-10 w-10 px-0 hover:bg-transparent"
+              onClick={() => setShowPassword(!showPassword)}
             >
-              Sign in
-            </button>
-          </FieldDescription>
-        </Field>
-      </FieldGroup>
-    </form>
+              {showPassword ? (
+                <IconEyeOff className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <IconEye className="h-4 w-4 text-muted-foreground" />
+              )}
+            </Button>
+          </div>
+          {errors.password && (
+            <p className="text-xs text-destructive">{errors.password}</p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="confirm-password" className="text-sm font-medium">
+            Confirm password
+          </Label>
+          <div className="relative">
+            <Input
+              id="confirm-password"
+              type={showConfirmPassword ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              className="h-10 pr-10"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="absolute right-0 top-0 h-10 w-10 px-0 hover:bg-transparent"
+              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+            >
+              {showConfirmPassword ? (
+                <IconEyeOff className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <IconEye className="h-4 w-4 text-muted-foreground" />
+              )}
+            </Button>
+          </div>
+          {errors.confirmPassword && (
+            <p className="text-xs text-destructive">{errors.confirmPassword}</p>
+          )}
+        </div>
+
+        <Button type="submit" disabled={isLoading} className="h-10 w-full">
+          {isLoading ? "creating account..." : "create account"}
+        </Button>
+
+        <div className="relative my-6">
+          <Separator />
+          <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-2 text-xs text-muted-foreground">
+            or
+          </span>
+        </div>
+
+        <Button
+          variant="outline"
+          type="button"
+          onClick={handleGoogleSignup}
+          disabled={isLoading}
+          className="h-10 w-full"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            className="mr-2 h-4 w-4"
+          >
+            <path
+              d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"
+              fill="currentColor"
+            />
+          </svg>
+          continue with google
+        </Button>
+
+        <p className="text-center text-sm text-muted-foreground">
+          already have an account?{" "}
+          <Link href="/login" className="text-foreground hover:underline">
+            log in
+          </Link>
+        </p>
+      </form>
+    </div>
   );
 }

@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Geist } from "next/font/google";
+import localFont from "next/font/local";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  weight: "variable",
+const matter = localFont({
+  src: "../fonts/matter.woff2",
   display: "swap",
+  preload: true,
 });
 
 export const metadata: Metadata = {
@@ -24,7 +23,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={cn(geistSans.className, "antialiased")}>
+      <body className={cn(matter.className, "antialiased")}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

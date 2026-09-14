@@ -1,4 +1,4 @@
-import { WorkflowIcon } from "@/components/ui/workflow-icon";
+import { Workflow } from "lucide-react";
 import Link from "next/link";
 
 export default function AuthRootLayout({
@@ -7,23 +7,24 @@ export default function AuthRootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid min-h-svh">
-      <div className="flex flex-col gap-4 p-6 md:p-10">
-        <div className="flex justify-center gap-2 md:justify-start">
-          <Link
-            href="/"
-            prefetch={false}
-            className="flex items-center gap-2 font-medium"
-          >
-            <div className="bg-primary text-primary-foreground flex size-6 items-center justify-center rounded-md">
-              <WorkflowIcon className="invert" />
-            </div>
-            n8n
-          </Link>
+    <div className="min-h-screen flex flex-col bg-background">
+      <header className="border-b border-border/50">
+        <div className="mx-auto max-w-6xl px-6">
+          <div className="flex h-14 items-center">
+            <Link
+              href="/landing"
+              className="flex items-center gap-2 text-sm font-medium hover:opacity-80"
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary">
+                <Workflow className="h-4 w-4 text-primary-foreground" />
+              </div>
+              n8n
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-1 items-center justify-center">
-          <div className="w-full max-w-sm">{children}</div>
-        </div>
+      </header>
+      <div className="flex flex-1 items-center justify-center p-6">
+        <div className="w-full max-w-md">{children}</div>
       </div>
     </div>
   );

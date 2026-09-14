@@ -1,10 +1,12 @@
 import { NextResponse, NextRequest } from "next/server";
 import { auth } from "./lib/auth";
 
+const publicRoutes = ["/api/auth", "/login", "/signup", "/landing"];
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  if (pathname.startsWith("/api/auth")) {
+  if (publicRoutes.some((route) => pathname.startsWith(route))) {
     return NextResponse.next();
   }
 
@@ -34,5 +36,8 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/api/:path*", "/projects/:path*", "/workflows/:path*"],
+  matcher: [
+    // Exclude static files, image optimizations, and .png files
+    "/((?!_next/static|_next/image|.*\\.png$).*)",
+  ],
 };
