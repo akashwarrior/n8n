@@ -1,23 +1,29 @@
-import { credentialsCreateInput } from "@/lib/api-client";
-import { PaginatedParams } from "@/lib/pagination";
+import {
+  credentialsCreateSchema,
+  getSafeOrderBy,
+  getSafeOrderByField,
+  parsePaginationParams,
+  parseBody,
+} from "@/lib/pagination";
 import { prisma } from "@n8n/db";
 import { ProviderType } from "@n8n/actions/types";
 import { type NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
   try {
-    const {
-      query,
-      limit = 10,
-      skip = 0,
-      orderBy = "desc",
-      orderByField = "createdAt",
-      projectId,
-      type,
-    } = Object.fromEntries(req.nextUrl.searchParams.entries()) as Partial<
-      PaginatedParams & { projectId: string; type?: ProviderType }
-    >;
+    const searchParams = req.nextUrl.searchParams;
+    const paginationResult = parsePaginationParams(searchParams);
 
+    if (!paginationResult.success) {
+      return NextResponse.json(
+        { error: "Invalid pagination parameters" },
+        { status: 400 },
+      );
+    }
+
+    const { query, limit, skip, orderBy, orderByField } = paginationResult.data;
+    const projectId = searchParams.get("projectId");
+    const type = searchParams.get("type") as ProviderType | null;
     const userId = req.headers.get("x-user-id") as string;
 
     const credentials = await prisma.credentials.findMany({
@@ -37,16 +43,17 @@ export async function GET(req: NextRequest) {
           },
         },
       },
-      skip: Number(skip),
-      take: Math.min(Number(limit), 20),
+      skip,
+      take: Math.min(limit, 20),
       orderBy: {
-        [orderByField]: orderBy,
+        [getSafeOrderByField(orderByField)]: getSafeOrderBy(orderBy),
       },
     });
+
     return NextResponse.json(credentials);
   } catch (error) {
     console.error("Error getting credentials", error);
-    return Response.json(
+    return NextResponse.json(
       { error: "Failed to get credentials" },
       { status: 500 },
     );
@@ -55,25 +62,31 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const data = (await req.json()) as credentialsCreateInput;
+    const parsed = await parseBody(req, credentialsCreateSchema);
+
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+
+    const { projectId, ...data } = parsed.data;
     const userId = req.headers.get("x-user-id") as string;
 
     const credential = await prisma.credentials.create({
       data: {
         ...data,
-        projectId: undefined,
+        config: data.config as any,
         project: {
           connect: {
-            id: data.projectId,
+            id: projectId,
             userId,
           },
         },
       },
     });
 
-    return Response.json(credential);
-  } catch (error) {
-    return Response.json(
+    return NextResponse.json(credential, { status: 201 });
+  } catch {
+    return NextResponse.json(
       { error: "Failed to create credential" },
       { status: 500 },
     );

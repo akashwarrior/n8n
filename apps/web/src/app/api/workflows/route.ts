@@ -1,21 +1,28 @@
-import type { WorkflowCreateInput } from "@/lib/api-client";
 import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@n8n/db";
-import { PaginatedParams } from "@/lib/pagination";
+import {
+  workflowCreateSchema,
+  getSafeOrderBy,
+  getSafeOrderByField,
+  parsePaginationParams,
+  parseBody,
+} from "@/lib/pagination";
 
 export async function GET(req: NextRequest) {
   try {
-    const {
-      query,
-      limit = 10,
-      skip = 0,
-      orderBy = "desc",
-      orderByField = "createdAt",
-      projectId = null,
-    } = Object.fromEntries(req.nextUrl.searchParams.entries()) as Partial<
-      PaginatedParams & { projectId: string }
-    >;
+    const searchParams = req.nextUrl.searchParams;
+    const paginationResult = parsePaginationParams(searchParams);
 
+    if (!paginationResult.success) {
+      return NextResponse.json(
+        { error: "Invalid pagination parameters" },
+        { status: 400 },
+      );
+    }
+
+    const { query, limit, skip, orderBy, orderByField } = paginationResult.data;
+    const projectId = searchParams.get("projectId");
     const userId = req.headers.get("x-user-id") as string;
 
     const workflows = await prisma.workflows.findMany({
@@ -34,43 +41,50 @@ export async function GET(req: NextRequest) {
           },
         },
       },
-      skip: Number(skip),
-      take: Math.min(Number(limit), 20),
+      skip,
+      take: Math.min(limit, 20),
       orderBy: {
-        [orderByField]: orderBy,
+        [getSafeOrderByField(orderByField)]: getSafeOrderBy(orderBy),
       },
     });
 
-    return Response.json(workflows);
-  } catch (error) {
-    console.error("Error getting workflows", error);
-    return Response.json({ error: "Failed to get workflows" }, { status: 500 });
+    return NextResponse.json(workflows);
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to get workflows" },
+      { status: 500 },
+    );
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const data = (await req.json()) as WorkflowCreateInput;
+    const parsed = await parseBody(req, workflowCreateSchema);
+
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+
+    const { projectId, nodes, edges, ...data } = parsed.data;
     const userId = req.headers.get("x-user-id") as string;
 
     const workflow = await prisma.workflows.create({
       data: {
         ...data,
-        nodes: data.nodes as any, // TODO: fix this
-        edges: data.edges as any,
-        projectId: undefined,
+        nodes: nodes as any,
+        edges: edges as any,
         project: {
           connect: {
-            id: data.projectId,
+            id: projectId,
             userId,
           },
         },
       },
     });
 
-    return Response.json(workflow);
-  } catch (error) {
-    return Response.json(
+    return NextResponse.json(workflow, { status: 201 });
+  } catch {
+    return NextResponse.json(
       { error: "Failed to create workflow" },
       { status: 500 },
     );

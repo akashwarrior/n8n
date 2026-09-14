@@ -1,20 +1,26 @@
-import type { projectCreateInput } from "@/lib/api-client";
 import type { NextRequest } from "next/server";
 import { prisma } from "@n8n/db";
-import { PaginatedParams } from "@/lib/pagination";
+import { NextResponse } from "next/server";
+import {
+  projectCreateSchema,
+  getSafeOrderBy,
+  getSafeOrderByField,
+  parsePaginationParams,
+  parseBody,
+} from "@/lib/pagination";
 
 export async function GET(req: NextRequest) {
   try {
-    const {
-      query,
-      limit = 10,
-      skip = 0,
-      orderBy = "desc",
-      orderByField = "createdAt",
-    } = Object.fromEntries(
-      req.nextUrl.searchParams.entries(),
-    ) as Partial<PaginatedParams>;
+    const paginationResult = parsePaginationParams(req.nextUrl.searchParams);
 
+    if (!paginationResult.success) {
+      return NextResponse.json(
+        { error: "Invalid pagination parameters" },
+        { status: 400 },
+      );
+    }
+
+    const { query, limit, skip, orderBy, orderByField } = paginationResult.data;
     const userId = req.headers.get("x-user-id") as string;
 
     const projects = await prisma.projects.findMany({
@@ -22,34 +28,42 @@ export async function GET(req: NextRequest) {
         ...(query && { name: { contains: query, mode: "insensitive" } }),
         userId: userId,
       },
-      skip: Number(skip),
-      take: Math.min(Number(limit), 20),
+      skip,
+      take: Math.min(limit, 20),
       orderBy: {
-        [orderByField]: orderBy,
+        [getSafeOrderByField(orderByField)]: getSafeOrderBy(orderBy),
       },
     });
 
-    return Response.json(projects);
-  } catch (error) {
-    console.log(error);
-    return Response.json({ error: "Failed to get projects" }, { status: 500 });
+    return NextResponse.json(projects);
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to get projects" },
+      { status: 500 },
+    );
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const data = (await req.json()) as projectCreateInput;
+    const parsed = await parseBody(req, projectCreateSchema);
+
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+
     const userId = req.headers.get("x-user-id") as string;
 
     const project = await prisma.projects.create({
       data: {
-        ...data,
+        ...parsed.data,
         userId: userId,
       },
     });
-    return Response.json(project);
-  } catch (error) {
-    return Response.json(
+
+    return NextResponse.json(project, { status: 201 });
+  } catch {
+    return NextResponse.json(
       { error: "Failed to create project" },
       { status: 500 },
     );

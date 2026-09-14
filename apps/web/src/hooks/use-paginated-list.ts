@@ -25,7 +25,7 @@ export function usePaginatedList<T>({
     buildPaginatedParams(initialParams),
   );
 
-  const { data, error, isValidating, mutate, setSize } = useSWRInfinite<T[]>(
+  const { data, error, isLoading, mutate, setSize } = useSWRInfinite<T[]>(
     (index) => keyBuilder(index, endpoint, params, extraParams),
     async (url: string) => {
       const response = await fetch(url);
@@ -62,8 +62,8 @@ export function usePaginatedList<T>({
   }, [activePage]);
 
   return {
-    items: data ?? [],
-    validating: isValidating,
+    items: data || [],
+    validating: isLoading,
     error,
     params,
     activePage,

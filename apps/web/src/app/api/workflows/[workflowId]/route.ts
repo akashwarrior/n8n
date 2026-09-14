@@ -1,4 +1,5 @@
-import type { WorkflowUpdateInput } from "@/lib/api-client";
+import { workflowUpdateSchema, parseBody } from "@/lib/pagination";
+import { NextResponse } from "next/server";
 import { prisma } from "@n8n/db";
 
 type WorkflowIdParams = { params: Promise<{ workflowId: string }> };
@@ -16,17 +17,33 @@ export async function GET(req: Request, { params }: WorkflowIdParams) {
         },
       },
     });
-    return Response.json(workflow);
-  } catch (error) {
-    return Response.json({ error: "Failed to get workflow" }, { status: 500 });
+
+    if (!workflow) {
+      return NextResponse.json(
+        { error: "Workflow not found" },
+        { status: 404 },
+      );
+    }
+
+    return NextResponse.json(workflow);
+  } catch {
+    return NextResponse.json(
+      { error: "Failed to get workflow" },
+      { status: 500 },
+    );
   }
 }
 
 export async function PATCH(req: Request, { params }: WorkflowIdParams) {
   try {
     const { workflowId } = await params;
+    const parsed = await parseBody(req, workflowUpdateSchema);
+
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+
     const userId = req.headers.get("x-user-id") as string;
-    const workflowData = (await req.json()) as WorkflowUpdateInput;
 
     const workflow = await prisma.workflows.update({
       where: {
@@ -35,12 +52,12 @@ export async function PATCH(req: Request, { params }: WorkflowIdParams) {
           userId,
         },
       },
-      data: workflowData,
+      data: { ...parsed.data, nodes: parsed.data.nodes as any },
     });
-    return Response.json(workflow);
-  } catch (error) {
-    console.error("Error updating workflow:", error);
-    return Response.json(
+
+    return NextResponse.json(workflow);
+  } catch {
+    return NextResponse.json(
       { error: "Failed to update workflow" },
       { status: 500 },
     );
@@ -60,9 +77,10 @@ export async function DELETE(req: Request, { params }: WorkflowIdParams) {
         },
       },
     });
-    return Response.json({ message: "Workflow deleted successfully" });
-  } catch (error) {
-    return Response.json(
+
+    return NextResponse.json({ message: "Workflow deleted successfully" });
+  } catch {
+    return NextResponse.json(
       { error: "Failed to delete workflow" },
       { status: 500 },
     );

@@ -1,4 +1,4 @@
-import { credentialsUpdateInput } from "@/lib/api-client";
+import { credentialsUpdateSchema, parseBody } from "@/lib/pagination";
 import { prisma } from "@n8n/db";
 import { NextResponse } from "next/server";
 
@@ -26,8 +26,7 @@ export async function GET(req: Request, { params }: CredentialsIdParams) {
     }
 
     return NextResponse.json(credentials);
-  } catch (error) {
-    console.error("Failed to get credentials:", error);
+  } catch {
     return NextResponse.json(
       { error: "Failed to get credentials" },
       { status: 500 },
@@ -38,7 +37,12 @@ export async function GET(req: Request, { params }: CredentialsIdParams) {
 export async function PUT(req: Request, { params }: CredentialsIdParams) {
   try {
     const { credentialsId } = await params;
-    const credentialsData = (await req.json()) as credentialsUpdateInput;
+    const parsed = await parseBody(req, credentialsUpdateSchema);
+
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    }
+
     const userId = req.headers.get("x-user-id") as string;
 
     const credentials = await prisma.credentials.update({
@@ -48,12 +52,11 @@ export async function PUT(req: Request, { params }: CredentialsIdParams) {
           userId,
         },
       },
-      data: credentialsData,
+      data: { ...parsed.data, config: parsed.data.config as any },
     });
 
     return NextResponse.json(credentials);
-  } catch (error) {
-    console.error("Failed to update credentials:", error);
+  } catch {
     return NextResponse.json(
       { error: "Failed to update credentials" },
       { status: 500 },
@@ -76,8 +79,7 @@ export async function DELETE(req: Request, { params }: CredentialsIdParams) {
     });
 
     return NextResponse.json({ message: "Credentials deleted successfully" });
-  } catch (error) {
-    console.error("Failed to delete credentials:", error);
+  } catch {
     return NextResponse.json(
       { error: "Failed to delete credentials" },
       { status: 500 },
