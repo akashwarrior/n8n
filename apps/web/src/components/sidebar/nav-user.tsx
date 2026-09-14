@@ -1,8 +1,11 @@
 "use client";
 
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { signOut, useSession } from "@/lib/auth-client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AccountSettings } from "../settings/account-settings";
 
 import {
   SidebarMenu,
@@ -11,10 +14,8 @@ import {
 } from "@/components/ui/sidebar";
 
 import {
-  IconCreditCard,
   IconDotsVertical,
   IconLogout,
-  IconNotification,
   IconUserCircle,
 } from "@tabler/icons-react";
 
@@ -29,6 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 export function NavUser() {
+  const router = useRouter();
   const { data: session } = useSession();
   const isMobile = useIsMobile();
 
@@ -84,24 +86,29 @@ export function NavUser() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <IconUserCircle />
-                Account
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <IconCreditCard />
-                Billing
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <IconNotification />
-                Notifications
+              <AccountSettings user={user}>
+                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                  <IconUserCircle />
+                  Account
+                </DropdownMenuItem>
+              </AccountSettings>
+
+              <DropdownMenuItem
+                onClick={() =>
+                  signOut({
+                    fetchOptions: {
+                      onSuccess: () => {
+                        toast.success("Logged out successfully");
+                        router.push("/login");
+                      },
+                    },
+                  })
+                }
+              >
+                <IconLogout />
+                Log out
               </DropdownMenuItem>
             </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => signOut()}>
-              <IconLogout />
-              Log out
-            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
