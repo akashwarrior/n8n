@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { usePaginatedList } from "@/hooks/use-paginated-list";
-import type { WorkflowExecutions } from "@n8n/db";
+import type { ExecutionStatus, WorkflowExecutions } from "@n8n/db";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +50,8 @@ const STATUS_CONFIG = {
     Icon: IconExclamationCircle,
     className: "text-red-500 dark:text-red-400",
   },
-} as const;
+  IDLE: {},
+} as Record<ExecutionStatus, Record<string, any>>;
 
 const formatDate = (date: Date) =>
   intlFormat(
@@ -67,7 +68,7 @@ const formatDate = (date: Date) =>
   );
 
 const StatusBadge = ({ status }: { status: keyof typeof STATUS_CONFIG }) => {
-  const config = STATUS_CONFIG[status] ?? STATUS_CONFIG.RUNNING;
+  const config = STATUS_CONFIG[status] || STATUS_CONFIG.CANCELLED;
   const { Icon, className } = config;
   return (
     <Badge variant="outline" className="text-muted-foreground px-1.5">
@@ -115,12 +116,12 @@ export function ExecutionsPanel({ projectId }: { projectId: string | null }) {
     ...(projectId && { params: { projectId } }),
   });
 
-  const handleDelete = (id: string) => {
+  const handleDelete = (id: string | number) => {
     console.log(`Delete execution with id: ${id}`);
   };
 
   return (
-    <div className="relative flex flex-col gap-4 overflow-auto px-4 lg:px-6">
+    <div className="relative flex flex-col gap-4 overflow-auto px-4 lg:px-6 w-full">
       <div className="overflow-hidden rounded-lg border">
         <Table>
           <TableHeader className="bg-muted sticky top-0 z-10">

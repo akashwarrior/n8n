@@ -7,7 +7,7 @@ export default function Page() {
     <div className="flex flex-col items-center justify-center p-6 lg:p-10 gap-8 md:gap-10 w-full max-w-7xl">
       <SiteHeader
         title="Overview"
-        description="All the workflows, credentials and executions you have access to"
+        description="Workflows, credentials and executions"
       />
       <SectionCards />
       <SectionProject projectId={null} />

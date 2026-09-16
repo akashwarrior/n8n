@@ -18,20 +18,18 @@ const PROJECT_TABS = [
 
 const variants = {
   enter: (direction: number) => ({
-    x: direction > 0 ? 364 : -364,
+    x: direction > 0 ? 50 : -50,
     opacity: 0,
     height: "auto",
     position: "initial",
   }),
   center: {
-    zIndex: 1,
     x: 0,
     opacity: 1,
     height: "auto",
   },
   exit: (direction: number) => ({
-    zIndex: 0,
-    x: direction < 0 ? 364 : -364,
+    x: direction < 0 ? 50 : -50,
     opacity: 0,
     position: "absolute",
     top: 0,
@@ -40,8 +38,8 @@ const variants = {
 } as const;
 
 const transition = {
-  x: { type: "spring", stiffness: 300, damping: 30 },
-  opacity: { duration: 0.2 },
+  x: { type: "spring", stiffness: 400, damping: 40 },
+  opacity: { duration: 0.15 },
 } as const;
 
 type SectionProjectProps = {
@@ -78,17 +76,17 @@ export function SectionProject({ projectId }: SectionProjectProps) {
   };
 
   return (
-    <div className="w-full">
-      <div className="mb-4 flex space-x-2">
+    <div className="w-full space-y-4">
+      <div className="inline-flex gap-1 p-1 rounded-lg bg-muted/50">
         {PROJECT_TABS.map((tab, index) => (
           <button
             key={tab.slug}
             onClick={() => handleSetActiveIndex(index)}
             className={cn(
-              "rounded-md px-3 py-1 text-sm font-medium",
+              "px-4 py-2 text-sm font-medium rounded-md transition-all",
               activeIndex === index
-                ? "bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
-                : "bg-zinc-100 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-400",
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
             )}
           >
             {tab.label}
@@ -96,7 +94,7 @@ export function SectionProject({ projectId }: SectionProjectProps) {
         ))}
       </div>
 
-      <div className="overflow-hidden border-t border-zinc-200 dark:border-zinc-700 py-5">
+      <div className="overflow-hidden">
         <TransitionPanel
           activeIndex={activeIndex}
           variants={variants}

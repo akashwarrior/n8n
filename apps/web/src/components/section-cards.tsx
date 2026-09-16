@@ -1,10 +1,5 @@
 import { cn } from "@/lib/utils";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 
 const CardActionWrapper = ({
   title,
@@ -15,28 +10,18 @@ const CardActionWrapper = ({
   timeline: string;
   result?: string;
 }) => (
-  <Card
-    className={cn(
-      "shrink-0 grow-0 basis-1/2 sm:basis-1/3 md:flex-1",
-      "first:rounded-r-none not-first:not-last:rounded-none last:rounded-l-none",
-      "not-first:border-l-0",
-    )}
-  >
+  <Card className="flex-1 min-w-[160px] border-border">
     <CardHeader>
-      <CardDescription className="overflow-hidden">
-        <p className="text-primary font-semibold truncate text-xs md:text-sm">
-          {title}
-        </p>
-        <p className="text-xs md:text-sm">{timeline}</p>
-      </CardDescription>
+      <p className="text-xs text-muted-foreground">{title}</p>
       <CardTitle
         className={cn(
-          "text-2xl font-semibold tabular-nums @[250px]/card:text-3xl",
+          "text-3xl font-medium tabular-nums",
           !result && "text-muted-foreground",
         )}
       >
         {result || "--"}
       </CardTitle>
+      <p className="text-xs text-muted-foreground">{timeline}</p>
     </CardHeader>
   </Card>
 );
@@ -45,31 +30,31 @@ const FIXED_TIMELINE = "Last 7 days";
 
 export function SectionCards() {
   return (
-    <div className="flex w-full overflow-x-auto [&::-webkit-scrollbar]:hidden">
+    <div className="flex w-full gap-4 overflow-x-auto pb-2">
       <CardActionWrapper
-        title="Prod. executions"
+        title="Executions"
         timeline={FIXED_TIMELINE}
         result="0"
       />
 
+      <CardActionWrapper title="Failed" timeline={FIXED_TIMELINE} result="0" />
+
       <CardActionWrapper
-        title="Failed Prod. executions"
+        title="Success rate"
         timeline={FIXED_TIMELINE}
-        result="0"
+        result="100%"
       />
 
       <CardActionWrapper
-        title="Failure rate"
-        timeline={FIXED_TIMELINE}
-        result="0%"
-      />
-
-      <CardActionWrapper title="Time saved" timeline={FIXED_TIMELINE} />
-
-      <CardActionWrapper
-        title="Run time (avg.)"
+        title="Avg. runtime"
         timeline={FIXED_TIMELINE}
         result="0s"
+      />
+
+      <CardActionWrapper
+        title="Time saved"
+        timeline={FIXED_TIMELINE}
+        result="0h"
       />
     </div>
   );

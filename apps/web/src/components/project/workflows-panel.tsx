@@ -14,6 +14,7 @@ import { ItemCard } from "./item-card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ProjectWrapper } from "./project-wrapper";
+import { IconBolt, IconBoltOff } from "@tabler/icons-react";
 import Link from "next/link";
 
 type WorkflowsPanelProps = {
@@ -37,10 +38,19 @@ export function WorkflowsPanel({ projectId }: WorkflowsPanelProps) {
     params: projectId ? { projectId } : undefined,
   });
 
-  const handleOpen = (workflowId: string) =>
+  const handleOpen = (
+    e: React.MouseEvent<HTMLDivElement>,
+    workflowId: string,
+  ) => {
+    e.preventDefault();
     router.push(`/workflows/${workflowId}`);
+  };
 
-  const handleDelete = (workflowId: string) => {
+  const handleDelete = (
+    e: React.MouseEvent<HTMLDivElement>,
+    workflowId: string,
+  ) => {
+    e.preventDefault();
     toast.promise(
       api.workflow.delete({
         id: workflowId,
@@ -79,7 +89,11 @@ export function WorkflowsPanel({ projectId }: WorkflowsPanelProps) {
     }
   };
 
-  const handleRename = async (data: RenameState) => {
+  const handleRename = async (
+    data: RenameState,
+    e?: React.MouseEvent<HTMLDivElement>,
+  ) => {
+    e?.preventDefault();
     return toast.promise(api.workflow.update(data), {
       loading: "Renaming workflow...",
       success: () => {
@@ -101,7 +115,7 @@ export function WorkflowsPanel({ projectId }: WorkflowsPanelProps) {
 
   const { currentPageItems, pagesCount, isEmpty, isLoadingPage } =
     useMemo(() => {
-      const currentItems = workflows[activePage - 1] ?? [];
+      const currentItems = workflows[activePage - 1] || [];
       const totalPages = workflows.length + (hasMore ? 1 : 0);
       const flatCount = workflows.flat().length;
 
@@ -109,7 +123,7 @@ export function WorkflowsPanel({ projectId }: WorkflowsPanelProps) {
         currentPageItems: currentItems,
         pagesCount: totalPages,
         isEmpty: !validating && flatCount === 0,
-        isLoadingPage: validating && currentItems.length === 0,
+        isLoadingPage: validating && flatCount === 0,
       };
     }, [activePage, hasMore, validating, workflows]);
 
@@ -117,17 +131,20 @@ export function WorkflowsPanel({ projectId }: WorkflowsPanelProps) {
     const switchId = `workflow-status-${workflow.id}`;
 
     return (
-      <div className="flex items-center justify-center gap-3">
-        <Label htmlFor={switchId}>
+      <div
+        className="flex items-center gap-2 p-2 cursor-pointer"
+        onClick={(e) => {
+          e.preventDefault();
+          handleCheckedChange(workflow.id, !workflow.isActive);
+        }}
+      >
+        <Label
+          htmlFor={switchId}
+          className="text-xs text-muted-foreground hidden sm:block w-11 cursor-pointer"
+        >
           {workflow.isActive ? "Active" : "Inactive"}
         </Label>
-        <Switch
-          id={switchId}
-          checked={workflow.isActive}
-          onCheckedChange={(isActive) =>
-            handleCheckedChange(workflow.id, isActive)
-          }
-        />
+        <Switch id={switchId} checked={workflow.isActive} />
       </div>
     );
   };
@@ -135,7 +152,7 @@ export function WorkflowsPanel({ projectId }: WorkflowsPanelProps) {
   return (
     <ProjectWrapper
       title="Workflow"
-      emptyMessage="No workflows found."
+      emptyMessage="No workflows yet. Create one to get started."
       pages={pagesCount}
       activePage={activePage}
       isLoading={isLoadingPage}
@@ -156,17 +173,24 @@ export function WorkflowsPanel({ projectId }: WorkflowsPanelProps) {
           <ItemCard
             title={workflow.name}
             projectName={workflow.project.name}
-            onOpen={() => handleOpen(workflow.id)}
-            onRename={() => setRenameState(workflow)}
-            onDelete={() => handleDelete(workflow.id)}
+            icon={
+              workflow.isActive ? (
+                <IconBolt className="h-5 w-5 text-green-600 dark:text-green-500" />
+              ) : (
+                <IconBoltOff className="h-5 w-5 text-muted-foreground" />
+              )
+            }
+            onOpen={(e) => handleOpen(e, workflow.id)}
+            onRename={(e) => handleRename(workflow, e)}
+            onDelete={(e) => handleDelete(e, workflow.id)}
             openProject={(e) => {
               e.preventDefault();
               router.push(`/projects/${workflow.project.id}`);
             }}
             status={<WorkflowStatus workflow={workflow} />}
             description={[
-              `Last updated ${intlFormatDistance(new Date(workflow.updatedAt), new Date())}`,
-              `Created ${intlFormat(new Date(workflow.createdAt), { month: "long", day: "2-digit" })}`,
+              `Updated ${intlFormatDistance(new Date(workflow.updatedAt), new Date())}`,
+              `Created ${intlFormat(new Date(workflow.createdAt), { month: "short", day: "numeric" })}`,
             ]}
           />
         </Link>

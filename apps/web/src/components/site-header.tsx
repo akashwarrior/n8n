@@ -16,15 +16,15 @@ export function SiteHeader({ title, description }: SiteHeaderProps) {
   const { theme, setTheme } = useTheme();
 
   return (
-    <header className="flex items-center justify-between gap-5 transition-[width,height] ease-linear w-full">
-      <div className="overflow-hidden space-y-1.5">
-        <h1 className="text-xl sm:text-3xl">{title}</h1>
-        <p className="text-muted-foreground text-sm sm:text-base line-clamp-2">
+    <header className="flex items-center justify-between gap-6 w-full">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-medium tracking-tight">{title}</h1>
+        <p className="text-sm text-muted-foreground line-clamp-1">
           {description}
         </p>
       </div>
 
-      <div className="flex items-center justify-center gap-2">
+      <div className="flex items-center gap-2">
         <ButtonGroup orientation="horizontal">
           <CreateOptionsDropdown
             createWorkflow={
@@ -40,6 +40,7 @@ export function SiteHeader({ title, description }: SiteHeaderProps) {
         </ButtonGroup>
         <Button
           size="icon-sm"
+          variant="outline"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
         >
           <IconSunHigh className="animate-in fade-in duration-100 absolute dark:hidden" />

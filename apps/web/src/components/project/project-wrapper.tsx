@@ -5,18 +5,20 @@ import {
   useMemo,
   useState,
   type Dispatch,
-  type ReactNode,
   type SetStateAction,
 } from "react";
-
-import { Card, CardContent } from "@/components/ui/card";
-import { RenameDialog, type RenameState } from "@/components/rename-dialog";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { PaginatedParams } from "@/lib/pagination";
+import { IconFilter, IconSearch } from "@tabler/icons-react";
+import { RenameDialog, type RenameState } from "@/components/rename-dialog";
+
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
+
 import {
   Pagination,
   PaginationContent,
@@ -25,6 +27,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+
 import {
   Select,
   SelectContent,
@@ -32,9 +35,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { PaginatedParams } from "@/lib/pagination";
-import { IconFilter, IconSearch } from "@tabler/icons-react";
 
 type SortOptionKey = "createdAtDesc" | "updatedAtDesc" | "nameAsc" | "nameDesc";
 
@@ -74,10 +74,10 @@ type FilterBarProps = {
 };
 
 function FilterBar({ params, setParams }: FilterBarProps) {
-  const [searchTerm, setSearchTerm] = useState(params.query ?? "");
+  const [searchTerm, setSearchTerm] = useState(params.query || "");
 
   useEffect(() => {
-    setSearchTerm(params.query ?? "");
+    setSearchTerm(params.query || "");
   }, [params.query]);
 
   useEffect(() => {
@@ -110,12 +110,12 @@ function FilterBar({ params, setParams }: FilterBarProps) {
         ([, option]) =>
           option.orderByField === params.orderByField &&
           option.orderBy === params.orderBy,
-      )?.[0] as SortOptionKey | undefined) ?? "createdAtDesc",
+      )?.[0] as SortOptionKey | undefined) || "createdAtDesc",
     [params.orderBy, params.orderByField],
   );
 
   return (
-    <div className="flex flex-col sm:flex-row max-w-xl gap-2 ml-auto px-1">
+    <div className="flex flex-col sm:flex-row max-w-xl gap-2 ml-auto">
       <InputGroup>
         <InputGroupInput
           type="search"
@@ -144,8 +144,8 @@ function FilterBar({ params, setParams }: FilterBarProps) {
         </SelectContent>
       </Select>
 
-      <Button variant="outline" size="icon" aria-label="Filter">
-        <IconFilter />
+      <Button variant="outline" className="size-9">
+        <IconFilter className="h-4 w-4" />
       </Button>
     </div>
   );
@@ -153,7 +153,7 @@ function FilterBar({ params, setParams }: FilterBarProps) {
 
 type ProjectWrapperProps = {
   title: string;
-  children: ReactNode;
+  children: React.ReactNode;
   pages: number;
   activePage: number;
   params: PaginatedParams;
@@ -189,32 +189,28 @@ export function ProjectWrapper({
   const showPagination = pages > 1;
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-6 pt-2 w-full">
       <FilterBar params={params} setParams={setParams} />
 
       {errorMessage && (
-        <Card>
-          <CardContent className="p-4 text-sm text-destructive">
-            {errorMessage}
-          </CardContent>
-        </Card>
+        <div className="flex items-center justify-center py-12 px-4 rounded-lg border border-dashed border-destructive/50">
+          <p className="text-sm text-destructive">{errorMessage}</p>
+        </div>
       )}
 
       {!errorMessage && !isLoading && isEmpty && (
-        <Card>
-          <CardContent className="p-4 text-sm text-muted-foreground">
-            {emptyMessage}
-          </CardContent>
-        </Card>
+        <div className="flex flex-col items-center justify-center py-16 px-4 rounded-lg border border-dashed">
+          <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+        </div>
       )}
 
-      <div className="space-y-2">
+      <div className="flex flex-col gap-3">
         {children}
 
         {isLoading && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             {PLACEHOLDER_ITEMS.map((_, index) => (
-              <Skeleton key={index} className="h-16 w-full rounded-lg" />
+              <Skeleton key={index} className="h-[72px] w-full rounded-lg" />
             ))}
           </div>
         )}

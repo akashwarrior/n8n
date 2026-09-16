@@ -8,7 +8,7 @@ import { NavUser } from "@/components/sidebar/nav-user";
 import { WorkflowIcon } from "@/components/ui/workflow-icon";
 import { NavSecondary } from "@/components/sidebar/nav-secondary";
 import { NavProjects } from "@/components/sidebar/nav-projects";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { CreateOptionsDropdown } from "@/components/create-options-dropdown";
 import {
   Sidebar,
@@ -26,8 +26,6 @@ import {
   IconDashboard,
   IconFileDescription,
   IconHelp,
-  IconPlus,
-  IconSettings,
 } from "@tabler/icons-react";
 
 const data = {
@@ -44,11 +42,6 @@ const data = {
     },
   ],
   navSecondary: [
-    {
-      title: "Settings",
-      url: "/settings",
-      icon: IconSettings,
-    },
     {
       title: "Templates",
       url: "/templates",
@@ -77,17 +70,17 @@ export function AppSidebar() {
                 className="flex items-center gap-2"
               >
                 <WorkflowIcon />
-                <span className="text-base font-semibold min-w-16">n8n</span>
+                <span className="text-sm font-semibold">n8n</span>
               </Link>
 
               <CreateOptionsDropdown>
                 <SidebarMenuButton
                   className={cn(
-                    "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground",
-                    "group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:w-0! group-data-[collapsible=icon]:delay-0 w-8! opacity-100 transition-all duration-100 ease-in delay-75",
+                    "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground",
+                    "group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:w-0! w-8! opacity-100 transition-all duration-100",
                   )}
                 >
-                  <IconPlus />
+                  <PlusIcon className="h-4 w-4" />
                 </SidebarMenuButton>
               </CreateOptionsDropdown>
             </div>
@@ -108,15 +101,15 @@ export function AppSidebar() {
       </SidebarFooter>
 
       <Button
+        size="icon-sm"
         variant="outline"
-        size="icon"
-        className="size-7 absolute bottom-0 top-0 -right-4 my-auto bg-sidebar! rounded-full"
+        className="size-7 absolute bottom-0 top-0 -right-4 my-auto rounded-full bg-secondary/60!"
         onClick={(e) => {
           e.stopPropagation();
           toggleSidebar();
         }}
       >
-        {open ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+        <ChevronRightIcon className={cn(open ? "rotate-180" : "")} />
       </Button>
     </Sidebar>
   );

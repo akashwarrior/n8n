@@ -39,6 +39,7 @@ export function TransitionPanel({
           initial="enter"
           animate="center"
           exit="exit"
+          className="min-h-full min-w-full flex"
           {...motionProps}
         >
           {children[activeIndex]}

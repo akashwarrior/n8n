@@ -5,6 +5,7 @@ import { mutate } from "swr";
 import { toast } from "sonner";
 import { motion } from "motion/react";
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { api } from "@/lib/api-client";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { unstable_serialize } from "swr/infinite";
@@ -19,7 +20,6 @@ import {
   IconTrash,
   IconFileCode2,
 } from "@tabler/icons-react";
-
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/sidebar";
 
 export function NavProjects() {
+  const pathname = usePathname();
   const {
     items: projects,
     mutate: mutateProjects,
@@ -103,45 +104,55 @@ export function NavProjects() {
   };
 
   return (
-    <SidebarGroup className="overflow-hidden">
+    <SidebarGroup className="overflow-hidden h-full">
       <SidebarGroupLabel>Projects</SidebarGroupLabel>
-      <SidebarMenu className="overflow-y-auto group-data-[collapsible=icon]:[&::-webkit-scrollbar]:hidden">
-        {projects.flat().map((project) => (
-          <SidebarMenuItem key={project.id}>
-            <SidebarMenuButton asChild tooltip={project.name}>
-              <Link href={`/projects/${project.id}`} prefetch={false}>
-                <IconFileCode2 />
-                <span>{project.name}</span>
-              </Link>
-            </SidebarMenuButton>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuAction className="data-[state=open]:bg-accent rounded-sm">
-                  <IconDots />
-                  <span className="sr-only">More</span>
-                </SidebarMenuAction>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                className="w-24 rounded-lg"
-                side={isMobile ? "bottom" : "right"}
-                align={isMobile ? "end" : "start"}
+      <SidebarMenu className="overflow-y-auto overflow-x-hidden h-full group-data-[collapsible=icon]:[&::-webkit-scrollbar]:hidden">
+        {projects.flat().map((project) => {
+          const projectUrl = `/projects/${project.id}`;
+          const isActive =
+            pathname === projectUrl || pathname.startsWith(`${projectUrl}/`);
+
+          return (
+            <SidebarMenuItem key={project.id}>
+              <SidebarMenuButton
+                asChild
+                tooltip={project.name}
+                isActive={isActive}
               >
-                <DropdownMenuItem onClick={() => setRenameState(project)}>
-                  <IconEdit />
-                  <span>Rename</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => handleDelete(project.id)}
+                <Link href={projectUrl} prefetch={false}>
+                  <IconFileCode2 />
+                  <span>{project.name}</span>
+                </Link>
+              </SidebarMenuButton>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <SidebarMenuAction className="data-[state=open]:bg-accent rounded-sm">
+                    <IconDots />
+                    <span className="sr-only">More</span>
+                  </SidebarMenuAction>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  className="w-24 rounded-lg"
+                  side={isMobile ? "bottom" : "right"}
+                  align={isMobile ? "end" : "start"}
                 >
-                  <IconTrash />
-                  <span>Delete</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </SidebarMenuItem>
-        ))}
+                  <DropdownMenuItem onClick={() => setRenameState(project)}>
+                    <IconEdit />
+                    <span>Rename</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => handleDelete(project.id)}
+                  >
+                    <IconTrash />
+                    <span>Delete</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </SidebarMenuItem>
+          );
+        })}
 
         {validating && (
           <div className="flex flex-col gap-2 p-1">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { intlFormat, intlFormatDistance } from "date-fns";
+import { intlFormatDistance } from "date-fns";
 
 import type { RenameState } from "@/components/rename-dialog";
 import { Projects } from "@n8n/db";
@@ -13,6 +13,8 @@ import { ProjectWrapper } from "./project-wrapper";
 import { api, Credentials } from "@/lib/api-client";
 import { CredentialsFormDialog } from "../credentials-form-dialog";
 import { useRouter } from "next/navigation";
+import { ActionIcon } from "../ui/action-icon";
+import type { ProviderType } from "@n8n/actions/types";
 
 type CredentialsPanelProps = {
   projectId: string | null;
@@ -45,7 +47,7 @@ export function CredentialsPanel({ projectId }: CredentialsPanelProps) {
 
   const { currentPageItems, pagesCount, isEmpty, isLoadingPage } =
     useMemo(() => {
-      const currentItems = credentials[activePage - 1] ?? [];
+      const currentItems = credentials[activePage - 1] || [];
       const totalPages = credentials.length + (hasMore ? 1 : 0);
       const flatCount = credentials.flat().length;
 
@@ -53,7 +55,7 @@ export function CredentialsPanel({ projectId }: CredentialsPanelProps) {
         currentPageItems: currentItems,
         pagesCount: totalPages,
         isEmpty: !validating && flatCount === 0,
-        isLoadingPage: validating && currentItems.length === 0,
+        isLoadingPage: validating && flatCount === 0,
       };
     }, [activePage, credentials, hasMore, validating]);
 
@@ -102,7 +104,7 @@ export function CredentialsPanel({ projectId }: CredentialsPanelProps) {
       renameState={renameState}
       setRenameState={setRenameState}
       onRename={handleRename}
-      emptyMessage="No credentials found."
+      emptyMessage="No credentials stored. Add your first API key or secret."
       errorMessage={
         error
           ? "Unable to load credentials. Please try again later."
@@ -114,14 +116,19 @@ export function CredentialsPanel({ projectId }: CredentialsPanelProps) {
           key={credential.id}
           title={credential.name}
           projectName={credential.project.name}
+          icon={
+            <ActionIcon
+              type={credential.type as ProviderType}
+              className="size-6"
+            />
+          }
           onOpen={() => setSelectedCredential(credential)}
           onRename={() => setRenameState(credential)}
           onDelete={() => handleDelete(credential.id)}
           openProject={() => router.push(`/projects/${credential.project.id}`)}
           description={[
-            credential.type ?? "Credential",
-            `Last updated ${intlFormatDistance(new Date(credential.updatedAt), new Date())}`,
-            `Created ${intlFormat(new Date(credential.createdAt), { month: "long", day: "2-digit" })}`,
+            credential.type || "API Key",
+            `Updated ${intlFormatDistance(new Date(credential.updatedAt), new Date())}`,
           ]}
         />
       ))}

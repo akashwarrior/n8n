@@ -12,8 +12,9 @@ import { PROVIDERS } from "@n8n/actions";
 import { useAtomValue } from "jotai";
 import { projectIdAtom } from "@/store/workflow-store";
 import { unstable_serialize } from "swr/infinite";
-import { mutate } from "swr";
+import { ActionIcon } from "./ui/action-icon";
 import { defaultParams, keyBuilder } from "@/lib/pagination";
+import { mutate } from "swr";
 import {
   Select,
   SelectContent,
@@ -29,7 +30,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { AtomIcon } from "lucide-react";
 
 type CredentialsFormDialogProps = {
   open: boolean;
@@ -64,7 +64,17 @@ export function CredentialsFormDialog({
     (provider) => provider.type === formData.type,
   );
 
-  const handleSave = async () => {
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    const requiredFields = provider?.formFields || [];
+    for (const field of requiredFields) {
+      if (!formData.config[field.configKey]?.trim()) {
+        toast.error(`${field.label} is required`);
+        return;
+      }
+    }
+
     setSaving(true);
     const credentialsName =
       formData.name.trim() || `${provider?.label} Credentials`;
@@ -95,7 +105,7 @@ export function CredentialsFormDialog({
       success: ({ id }) => {
         mutate(
           unstable_serialize((index) =>
-            keyBuilder(index, "/api/credentials", defaultParams, { projectId }),
+            keyBuilder(index, "/api/credentials", defaultParams),
           ),
         );
         onSuccess?.(id);
@@ -117,104 +127,121 @@ export function CredentialsFormDialog({
   return (
     <Dialog onOpenChange={(isOpen) => !isOpen && onClose()} open={open}>
       <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            {mode === "edit" ? "Edit Credentials" : "Add Credentials"}
-          </DialogTitle>
-          <DialogDescription>
-            {mode === "edit"
-              ? "Update credentials configuration"
-              : "Configure a new credentials"}
-          </DialogDescription>
-        </DialogHeader>
+        <form className="space-y-4" onSubmit={handleSave}>
+          <DialogHeader>
+            <DialogTitle>
+              {mode === "edit" ? "Edit Credentials" : "Add Credentials"}
+            </DialogTitle>
+            <DialogDescription>
+              {mode === "edit"
+                ? "Update credentials configuration"
+                : "Configure a new credentials"}
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="space-y-4">
-          {mode === "create" && (
+          <div className="space-y-4">
+            {mode === "create" && (
+              <div className="space-y-2">
+                <Label htmlFor="type">Type</Label>
+                <Select
+                  disabled={!!credentials?.type}
+                  onValueChange={(value) =>
+                    setFormData({
+                      ...formData,
+                      type: value as ProviderType,
+                      config: {},
+                    })
+                  }
+                  value={formData.type}
+                >
+                  <SelectTrigger className="w-full" id="type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROVIDERS.map(
+                      (action) =>
+                        action.formFields.length > 0 && (
+                          <SelectItem key={action.type} value={action.type}>
+                            <div className="flex items-center gap-2">
+                              <ActionIcon
+                                type={action.type}
+                                className="size-4"
+                              />
+                              {action.label}
+                            </div>
+                          </SelectItem>
+                        ),
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {provider?.formFields.map((field) => (
+              <div key={field.id} className="space-y-2">
+                <Label htmlFor={field.id}>{field.label}</Label>
+                <Input
+                  id={field.id}
+                  type={field.type}
+                  placeholder={field.placeholder}
+                  onChange={(e) =>
+                    updateConfig(field.configKey, e.target.value)
+                  }
+                  value={formData.config[field.configKey] || ""}
+                  required
+                />
+                {field.helpText && (
+                  <p className="text-muted-foreground text-xs">
+                    {field.helpText}
+                    {field.helpLink && (
+                      <a
+                        href={field.helpLink.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-primary"
+                      >
+                        {field.helpLink.text}
+                      </a>
+                    )}
+                  </p>
+                )}
+              </div>
+            ))}
+
             <div className="space-y-2">
-              <Label htmlFor="type">Type</Label>
-              <Select
-                disabled={!!credentials?.type}
-                onValueChange={(value) =>
-                  setFormData({
-                    ...formData,
-                    type: value as ProviderType,
-                    config: {},
-                  })
-                }
-                value={formData.type}
-              >
-                <SelectTrigger className="w-full" id="type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PROVIDERS.map((action) => (
-                    <SelectItem key={action.type} value={action.type}>
-                      <div className="flex items-center gap-2">
-                        <AtomIcon className="size-4" />
-                        {action.label}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {provider?.formFields.map((field) => (
-            <div key={field.id} className="space-y-2">
-              <Label htmlFor={field.id}>{field.label}</Label>
+              <Label htmlFor="name">Name (Optional)</Label>
               <Input
-                id={field.id}
-                type={field.type}
-                placeholder={field.placeholder}
-                onChange={(e) => updateConfig(field.configKey, e.target.value)}
-                value={formData.config[field.configKey] || ""}
-              />
-              {field.helpText && (
-                <p className="text-muted-foreground text-xs">
-                  {field.helpText}
-                  {field.helpLink && (
-                    <a
-                      href={field.helpLink.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline hover:text-primary"
-                    >
-                      {field.helpLink.text}
-                    </a>
-                  )}
-                </p>
-              )}
-            </div>
-          ))}
-
-          <div className="space-y-2">
-            <Label htmlFor="name">Name (Optional)</Label>
-            <Input
-              id="name"
-              onChange={(e) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  handleSave();
+                id="name"
+                type="text"
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
                 }
-              }}
-              placeholder={`${provider?.label} Credentials`}
-              value={formData.name}
-            />
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    handleSave(e);
+                  }
+                }}
+                placeholder={`${provider?.label} Credentials`}
+                value={formData.name}
+              />
+            </div>
           </div>
-        </div>
 
-        <DialogFooter>
-          <Button disabled={saving} onClick={() => onClose()} variant="outline">
-            Cancel
-          </Button>
-          <Button disabled={saving} onClick={handleSave}>
-            {saving ? <Spinner className="mr-2 size-4" /> : null}
-            {mode === "edit" ? "Update" : "Create"}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={() => onClose()}
+              variant="outline"
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? <Spinner className="mr-2 size-4" /> : null}
+              {mode === "edit" ? "Update" : "Create"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

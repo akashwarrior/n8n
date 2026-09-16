@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,15 +8,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   IconDotsVertical,
   IconEdit,
-  IconPencilShare,
+  IconExternalLink,
   IconTrash,
 } from "@tabler/icons-react";
 
@@ -27,10 +19,11 @@ type ItemCardProps = {
   status?: React.ReactNode;
   projectName: string;
   description: string[];
+  icon?: React.ReactNode;
   openProject: (e: React.MouseEvent<HTMLSpanElement>) => void;
-  onOpen: () => void;
-  onRename: () => void;
-  onDelete: () => void;
+  onOpen: (e: React.MouseEvent<HTMLDivElement>) => void;
+  onRename: (e: React.MouseEvent<HTMLDivElement>) => void;
+  onDelete: (e: React.MouseEvent<HTMLDivElement>) => void;
 };
 
 export function ItemCard({
@@ -38,54 +31,61 @@ export function ItemCard({
   status,
   projectName,
   description,
+  icon,
   openProject,
   onOpen,
   onRename,
   onDelete,
 }: ItemCardProps) {
   return (
-    <Card className="p-4 sm:p-5">
-      <CardContent className="flex p-0 gap-4 items-center">
-        <div className="flex flex-col sm:flex-row w-full gap-3 items-start sm:items-center justify-between overflow-hidden">
-          <div className="space-y-1.5 flex-1 overflow-hidden">
-            <CardTitle>{title}</CardTitle>
-            <CardDescription className="text-xs truncate">
-              {description.join(" | ")}
-            </CardDescription>
-          </div>
-
-          <Badge onClick={openProject} className="rounded-md cursor-pointer">
-            {projectName}
-          </Badge>
+    <div className="group flex items-center gap-4 p-4 rounded-lg border border-border bg-card transition-all hover:shadow-sm hover:border-primary/20">
+      {icon && (
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+          {icon}
         </div>
+      )}
 
-        <div className="flex flex-col-reverse sm:flex-row justify-between items-end sm:items-center gap-4 sm:gap-3">
-          {status}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm">
-                <IconDotsVertical />
-                <span className="sr-only">More</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-24 rounded-lg">
-              <DropdownMenuItem onClick={onOpen}>
-                <IconPencilShare />
-                <span>Edit</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onRename}>
-                <IconEdit />
-                <span>Rename</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <IconTrash />
-                <span>Delete</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </CardContent>
-    </Card>
+      <div className="flex-1 min-w-0 space-y-1">
+        <h3 className="font-medium truncate text-sm">{title}</h3>
+        <p className="text-xs text-muted-foreground truncate">
+          {description.join(" · ")}
+        </p>
+      </div>
+
+      <div className="flex items-center gap-3 shrink-0">
+        <Badge
+          variant="secondary"
+          onClick={openProject}
+          className="hidden sm:inline-flex cursor-pointer text-xs px-2.5 py-0.5 hover:bg-background/50 ring ring-transparent hover:ring-primary/20"
+        >
+          {projectName}
+        </Badge>
+
+        {status}
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+              <IconDotsVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-36">
+            <DropdownMenuItem onClick={onOpen}>
+              <IconExternalLink className="h-4 w-4" />
+              Open
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onRename}>
+              <IconEdit className="h-4 w-4" />
+              Rename
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={onDelete}>
+              <IconTrash className="h-4 w-4" />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
   );
 }
