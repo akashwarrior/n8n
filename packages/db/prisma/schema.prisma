@@ -127,6 +127,7 @@ model Credentials {
 }
 
 enum ExecutionStatus {
+  IDLE
   PENDING
   RUNNING
   SUCCESS
@@ -135,8 +136,8 @@ enum ExecutionStatus {
 }
 
 model WorkflowExecutions {
-  id             Int           @id @default(autoincrement())
-  status         ExecutionStatus  @default(RUNNING)
+  id             Int              @id @default(autoincrement())
+  status         ExecutionStatus  @default(PENDING)
   duration       Int?
   startedAt      DateTime         @default(now())
   completedAt    DateTime?
@@ -152,15 +153,17 @@ model WorkflowExecutions {
 }
 
 model NodeExecutions {
-  id          Int          @id @default(autoincrement())
+  id          Int             @id @default(autoincrement())
   nodeId      String
+  nodeName    String?
   nodeType    String
+  actionId    String?
   status      ExecutionStatus @default(PENDING)
-  input       Json
-  output      Json
+  input       Json?
+  output      Json?
   error       String?
   duration    Int?
-  startedAt   DateTime        @default(now())
+  startedAt   DateTime?
   completedAt DateTime?
 
   executionId Int

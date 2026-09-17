@@ -128,8 +128,28 @@ const credential = {
     ),
 };
 
+type executionInput = {
+  workflowId: string;
+  projectId: string;
+  nodes: WorkflowNode[];
+};
+
+const execution = {
+  execute: (data: executionInput) =>
+    apiCall<Workflows>(`/api/workflows/${data.workflowId}/executions`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  delete: (data: { executionId: number }) =>
+    apiCall<Workflows>(`/api/executions/${data.executionId}`, {
+      method: "DELETE",
+    }),
+};
+
 export const api = {
   workflow,
   project,
   credential,
+  execution,
 };
