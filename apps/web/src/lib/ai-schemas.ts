@@ -6,9 +6,11 @@ export const PositionSchema = z.object({
   y: z.number(),
 });
 
-export const NodeConfigSchema = z.object({
-  actionId: z.string(),
-}).loose();
+export const NodeConfigSchema = z
+  .object({
+    actionId: z.string(),
+  })
+  .loose();
 
 export const NodeDataSchema = z.object({
   label: z.string().optional(),

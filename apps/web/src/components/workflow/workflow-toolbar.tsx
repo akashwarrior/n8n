@@ -38,14 +38,19 @@ import {
   hasUnsavedChangesAtom,
   isGeneratingAtom,
   nodesAtom,
+  projectIdAtom,
   redoAtom,
   selectedNodeIdAtom,
   showWorkflowPanelAtom,
   undoAtom,
+  workflowIdAtom,
   type WorkflowNode,
 } from "@/store/workflow-store";
+import { api } from "@/lib/api-client";
 
 export function WorkflowToolbar() {
+  const workflowId = useAtomValue(workflowIdAtom);
+  const projectId = useAtomValue(projectIdAtom);
   const autosave = useSetAtom(autosaveAtom);
   const hasUnsavedChanges = useAtomValue(hasUnsavedChangesAtom);
   const nodes = useAtomValue(nodesAtom);
@@ -79,11 +84,17 @@ export function WorkflowToolbar() {
     if (hasUnsavedChanges) {
       await autosave({ immediate: true });
     }
+
     setIsExecuting(true);
-    toast.info("Not implemented :)");
-    setTimeout(() => {
-      setIsExecuting(false);
-    }, 3000);
+    const execution = api.execution.execute({ workflowId, projectId, nodes });
+    toast.promise(execution, {
+      loading: "Executing workflow...",
+      success: "Workflow executed successfully",
+      error: "Failed to execute workflow",
+      finally() {
+        setIsExecuting(false);
+      },
+    });
   };
 
   const handleAddStep = () => {

@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Input } from "../ui/input";
+import { toast } from "sonner";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { api, Workflows } from "@/lib/api-client";
 import { Button } from "../ui/button";
-import { toast } from "sonner";
-import { Loader2, Save } from "lucide-react";
+import { Input } from "../ui/input";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { useRouter } from "next/navigation";
+import { EllipsisVerticalIcon, Loader2, Save, Trash2Icon } from "lucide-react";
+
 import {
   Dialog,
   DialogContent,
@@ -17,6 +18,14 @@ import {
   DialogDescription,
   DialogFooter,
 } from "../ui/dialog";
+
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "../ui/dropdown-menu";
+
 import {
   isGeneratingAtom,
   hasUnsavedChangesAtom,
@@ -73,6 +82,15 @@ export const WorkflowHeader = ({ workflow }: WorkflowHeaderProps) => {
     }
   };
 
+  const setExecutionTab = (tab: "editor" | "executions") => {
+    setShowExecutionTab(tab === "executions");
+    window.history.replaceState(
+      null,
+      "",
+      `/workflows/${workflow.id}?tab=${tab}`,
+    );
+  };
+
   return (
     <>
       <header className="flex items-center justify-between bg-sidebar border-b relative py-4 px-6">
@@ -111,7 +129,7 @@ export const WorkflowHeader = ({ workflow }: WorkflowHeaderProps) => {
             size="sm"
             key="Editor"
             variant={showExecutionTab ? "ghost" : "outline"}
-            onClick={() => setShowExecutionTab(false)}
+            onClick={() => setExecutionTab("editor")}
           >
             Editor
           </Button>
@@ -120,13 +138,13 @@ export const WorkflowHeader = ({ workflow }: WorkflowHeaderProps) => {
             size="sm"
             key="Executions"
             variant={showExecutionTab ? "outline" : "ghost"}
-            onClick={() => setShowExecutionTab(true)}
+            onClick={() => setExecutionTab("executions")}
           >
             Executions
           </Button>
         </div>
 
-        <div className="flex items-center gap-5">
+        <div className="flex items-center gap-1">
           <Button
             size="sm"
             variant="secondary"
@@ -138,6 +156,24 @@ export const WorkflowHeader = ({ workflow }: WorkflowHeaderProps) => {
             {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
             {hasUnsavedChanges && !isSaving ? "Save" : "Saved"}
           </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-sm" variant="ghost" title="More options">
+                <EllipsisVerticalIcon />
+              </Button>
+            </DropdownMenuTrigger>
+
+            <DropdownMenuContent>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setShowDeleteDialog(true)}
+              >
+                <Trash2Icon />
+                Delete
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 

@@ -7,37 +7,39 @@ import { ActionIcon } from "@/components/ui/action-icon";
 import { ProviderType } from "@n8n/actions/types";
 import { cn } from "@/lib/utils";
 import { type WorkflowNodeData } from "@/store/workflow-store";
+import { Check, EyeOff, PlusIcon, XCircle } from "lucide-react";
+import type { ExecutionStatus } from "@n8n/db";
 import {
   Node,
   NodeDescription,
   NodeTitle,
 } from "@/components/ai-elements/node";
-import { Check, EyeOff, PlusIcon, XCircle } from "lucide-react";
 
-const StatusBadge = ({
-  status,
-}: {
-  status?: "idle" | "running" | "success" | "error";
-}) => {
-  if (!status || status === "idle" || status === "running") {
+const StatusBadge = ({ status }: { status?: ExecutionStatus }) => {
+  if (
+    !status ||
+    status === "PENDING" ||
+    status === "RUNNING" ||
+    status === "IDLE"
+  ) {
     return null;
   }
 
   let StatusIcon = Check;
 
-  if (status === "error") {
+  if (status === "ERROR") {
     StatusIcon = XCircle;
   }
 
   return (
     <div
       className={cn(
-        "absolute top-2 right-2 rounded-full p-1",
-        status === "success" && "bg-green-500/50",
-        status === "error" && "bg-red-500/50",
+        "absolute top-2 right-2 rounded-full p-1.5 shadow-sm",
+        status === "SUCCESS" && "bg-green-500",
+        status === "ERROR" && "bg-red-500",
       )}
     >
-      <StatusIcon className="size-3.5 text-white" strokeWidth={2.5} />
+      <StatusIcon className="size-3 text-white" strokeWidth={3} />
     </div>
   );
 };
@@ -60,22 +62,24 @@ export const ActionNode = memo(({ data, selected }: ActionNodeProps) => {
     return (
       <Node
         className={cn(
-          "flex h-48 w-48 flex-col items-center justify-center shadow-none transition-all duration-150 ease-out",
-          selected && "border-primary",
-          isDisabled && "opacity-50",
+          "flex h-44 w-44 flex-col items-center justify-center shadow-sm transition-all duration-200",
+          selected && "border-primary ring-2 ring-primary/20",
+          isDisabled && "opacity-60",
         )}
         handles={{ target: true, source: true }}
         status={status}
       >
         {isDisabled && (
-          <div className="absolute top-2 left-2 rounded-full bg-gray-500/50 p-1">
-            <EyeOff className="size-3.5 text-white" />
+          <div className="absolute top-2 left-2 rounded-full bg-muted p-1.5">
+            <EyeOff className="size-3 text-muted-foreground" />
           </div>
         )}
-        <div className="flex flex-col items-center justify-center gap-3 p-6">
-          <PlusIcon className="size-12 text-muted-foreground" />
+        <div className="flex flex-col items-center justify-center gap-3 p-5">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-muted">
+            <PlusIcon className="size-6 text-muted-foreground" />
+          </div>
           <div className="flex flex-col items-center gap-1 text-center">
-            <NodeTitle className="text-base">
+            <NodeTitle className="text-sm font-medium">
               {data.label || "Action"}
             </NodeTitle>
             <NodeDescription className="text-xs">
@@ -97,26 +101,26 @@ export const ActionNode = memo(({ data, selected }: ActionNodeProps) => {
   return (
     <Node
       className={cn(
-        "relative flex h-48 w-48 flex-col items-center justify-center shadow-none transition-all duration-150 ease-out",
-        selected && "border-primary",
-        isDisabled && "opacity-50",
+        "relative flex h-44 w-44 flex-col items-center justify-center shadow-sm transition-all duration-200",
+        selected && "border-primary ring-2 ring-primary/20",
+        isDisabled && "opacity-60",
       )}
       handles={{ target: true, source: true }}
       status={status}
     >
       {isDisabled && (
-        <div className="absolute top-2 left-2 rounded-full bg-gray-500/50 p-1">
-          <EyeOff className="size-3.5 text-white" />
+        <div className="absolute top-2 left-2 rounded-full bg-muted p-1.5">
+          <EyeOff className="size-3 text-muted-foreground" />
         </div>
       )}
 
       <StatusBadge status={status} />
 
-      <div className="flex flex-col items-center justify-center gap-3 p-6">
+      <div className="flex flex-col items-center justify-center gap-3 p-5">
         <ActionIcon type={data.provider as ProviderType} actionId={actionId} />
 
         <div className="flex flex-col items-center gap-1 text-center">
-          <NodeTitle className="text-base">
+          <NodeTitle className="text-sm font-medium">
             {data.label || action?.label}
           </NodeTitle>
 

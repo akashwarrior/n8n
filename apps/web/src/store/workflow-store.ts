@@ -3,15 +3,15 @@ import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
 import { atom } from "jotai";
 import { api } from "@/lib/api-client";
 import type { ProviderType } from "@n8n/actions/types";
+import { ExecutionStatus } from "@n8n/db";
 
 export type WorkflowNodeData = {
   label?: string;
   description?: string;
   provider?: ProviderType;
   config?: Record<string, unknown>;
-  status?: "idle" | "running" | "success" | "error";
+  status?: ExecutionStatus;
   enabled?: boolean;
-  onClick?: () => void;
 };
 
 export type WorkflowNode = Node<WorkflowNodeData>;
@@ -63,10 +63,11 @@ export const onNodesChangeAtom = atom(
     const currentNodes = get(nodesAtom);
     const newNodes = applyNodeChanges(changes, currentNodes) as WorkflowNode[];
     set(nodesAtom, newNodes);
-    set(autosaveAtom);
+    let hadSelected = 0;
 
     for (const change of changes) {
       if (change.type === "select") {
+        hadSelected++;
         if (change.selected) {
           set(selectedNodeIdAtom, change.id);
         } else if (change.id == get(selectedNodeIdAtom)) {
@@ -81,6 +82,11 @@ export const onNodesChangeAtom = atom(
           set(selectedNodeIdAtom, null);
         }
       }
+    }
+
+    if (hadSelected < changes.length) {
+      // dont save if nodes only being selected/deselected
+      set(autosaveAtom);
     }
   },
 );
@@ -228,12 +234,3 @@ export const redoAtom = atom(null, (get, set) => {
 
 export const canUndoAtom = atom((get) => get(historyAtom).length > 0);
 export const canRedoAtom = atom((get) => get(futureAtom).length > 0);
-
-export const clearNodeStatusesAtom = atom(null, (get, set) => {
-  const currentNodes = get(nodesAtom);
-  const newNodes = currentNodes.map((node) => ({
-    ...node,
-    data: { ...node.data, status: "idle" as const },
-  }));
-  set(nodesAtom, newNodes);
-});

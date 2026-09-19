@@ -118,7 +118,7 @@ const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
       return;
     }
 
-    let newConfig = { ...selectedNode.data.config };
+    const newConfig = { ...selectedNode.data.config };
     if (newConfig?.credentialId) {
       newConfig.credentialId = undefined;
     }
@@ -157,7 +157,7 @@ const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
           onUpdateConfig={handleUpdateConfig}
         />
       ) : (
-        <div className="flex-1 space-y-5 overflow-y-auto p-4 pt-5">
+        <div className="flex-1 space-y-6 overflow-y-auto p-5">
           <ActionConfig
             disabled={isGenerating}
             actionType={selectedNode.data.provider}
@@ -173,21 +173,21 @@ const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
             onUpdateConfig={handleUpdateConfig}
           />
 
-          <div className="space-y-3">
-            <Label className="ml-1" htmlFor="label">
+          <div className="space-y-2">
+            <Label htmlFor="label" className="text-xs font-medium">
               Label
             </Label>
             <Input
               disabled={isGenerating}
               id="label"
               onChange={(e) => handleUpdateNodeData("label", e.target.value)}
-              placeholder="Action Name"
+              placeholder="Action name"
               value={selectedNode.data.label || ""}
             />
           </div>
 
-          <div className="space-y-3">
-            <Label className="ml-1" htmlFor="description">
+          <div className="space-y-2">
+            <Label htmlFor="description" className="text-xs font-medium">
               Description
             </Label>
             <Input
@@ -203,44 +203,48 @@ const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
         </div>
       )}
 
-      <div className="flex shrink-0 items-center justify-between border-t p-4">
-        <div className="flex items-center gap-2">
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={handleToggleEnabled}
-            title={
-              selectedNode.data.enabled === false
-                ? "Enable Action"
-                : "Disable Action"
-            }
-          >
-            {selectedNode.data.enabled === false ? (
-              <EyeOff className="size-4" />
-            ) : (
-              <Eye className="size-4" />
-            )}
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => setShowDeleteNodeAlert(true)}
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
+      <div className="shrink-0 border-t border-border bg-muted/30 p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 w-8 p-0"
+              onClick={handleToggleEnabled}
+              title={
+                selectedNode.data.enabled === false
+                  ? "Enable Action"
+                  : "Disable Action"
+              }
+            >
+              {selectedNode.data.enabled === false ? (
+                <EyeOff className="size-4" />
+              ) : (
+                <Eye className="size-4" />
+              )}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 w-8 p-0"
+              onClick={() => setShowDeleteNodeAlert(true)}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
 
-        {selectedNode.data.provider &&
-          PROVIDERS.find((p) => p.type === selectedNode.data.provider)
-            ?.requireCredential && (
-            <CredentialsSelector
-              credentialType={selectedNode.data.provider}
-              label="Credential"
-              onChange={(id) => handleUpdateConfig("credentialId", id)}
-              onOpenSettings={() => setShowCredentialsDialog(true)}
-              value={(selectedNode.data.config?.credentialId as string) || ""}
-            />
-          )}
+          {selectedNode.data.provider &&
+            PROVIDERS.find((p) => p.type === selectedNode.data.provider)
+              ?.requireCredential && (
+              <CredentialsSelector
+                credentialType={selectedNode.data.provider}
+                label="Credential"
+                onChange={(id) => handleUpdateConfig("credentialId", id)}
+                onOpenSettings={() => setShowCredentialsDialog(true)}
+                value={(selectedNode.data.config?.credentialId as string) || ""}
+              />
+            )}
+        </div>
       </div>
 
       <AlertDialog
@@ -330,7 +334,7 @@ export const WorkflowSidebarPanel = ({
   ) : (
     <div
       className={cn(
-        "absolute inset-y-0 right-0 z-20 border-l bg-background transition-transform duration-300 ease-out",
+        "absolute inset-y-0 right-0 z-20 border-l border-border bg-background shadow-lg transition-transform duration-300 ease-out",
         isWorkflowPanelOpen ? "translate-x-0" : "translate-x-full",
       )}
       style={{ width: `${panelWidth}vw` }}
@@ -344,7 +348,7 @@ export const WorkflowSidebarPanel = ({
         )}
         onMouseDown={handleResizeStart}
       >
-        <div className="w-1 h-full transition-colors group-hover:bg-blue-500 group-active:bg-blue-600" />
+        <div className="w-0.5 h-full transition-colors group-hover:bg-primary group-active:bg-primary/80" />
       </div>
 
       <div className="size-full flex flex-col bg-background">

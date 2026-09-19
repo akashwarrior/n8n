@@ -1,6 +1,5 @@
 "use client";
 
-import { useHydrateAtoms } from "jotai/utils";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import { Canvas } from "@/components/ai-elements/canvas";
@@ -27,15 +26,12 @@ import {
 import {
   addNodeAtom,
   autosaveAtom,
-  projectIdAtom,
-  workflowIdAtom,
   edgesAtom,
   hasUnsavedChangesAtom,
   nodesAtom,
   onEdgesChangeAtom,
   onNodesChangeAtom,
   showWorkflowPanelAtom,
-  WorkflowEdge,
   type WorkflowNode,
 } from "@/store/workflow-store";
 
@@ -49,25 +45,7 @@ const fitViewOptions = {
   duration: 0,
 } as const;
 
-type WorkflowCanvasProps = {
-  initialNodes: WorkflowNode[];
-  initialEdges: WorkflowEdge[];
-  projectId: string;
-  workflowId: string;
-};
-
-export function WorkflowCanvas({
-  initialNodes,
-  initialEdges,
-  projectId,
-  workflowId,
-}: WorkflowCanvasProps) {
-  useHydrateAtoms([
-    [nodesAtom, initialNodes],
-    [edgesAtom, initialEdges],
-    [projectIdAtom, projectId],
-    [workflowIdAtom, workflowId],
-  ] as const);
+export function WorkflowCanvas() {
   const nodes = useAtomValue(nodesAtom);
   const [edges, setEdges] = useAtom(edgesAtom);
   const onNodesChange = useSetAtom(onNodesChangeAtom);
@@ -155,7 +133,7 @@ export function WorkflowCanvas({
   const onNodeDoubleClick = () => setShowWorkflowPanel((prev) => !prev);
 
   return (
-    <div className="relative h-full w-full bg-background">
+    <>
       <div className="pointer-events-auto">
         <WorkflowToolbar />
       </div>
@@ -195,6 +173,6 @@ export function WorkflowCanvas({
         menuState={contextMenuState}
         onClose={closeContextMenu}
       />
-    </div>
+    </>
   );
 }

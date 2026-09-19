@@ -25,7 +25,7 @@ type ConfigListProps = {
   actionType?: string;
   actionId?: string;
   disabled: boolean;
-  onUpdateConfig: (key: string, value: any) => void;
+  onUpdateConfig: (key: string, value: string | boolean) => void;
 };
 
 const InputField = ({
@@ -35,8 +35,8 @@ const InputField = ({
   disabled,
 }: {
   field: ActionConfigField;
-  value: any;
-  onChange: (value: any) => void;
+  value: string | boolean;
+  onChange: (value: string | boolean) => void;
   disabled: boolean;
 }) => {
   switch (field.type) {
@@ -67,7 +67,7 @@ const InputField = ({
           id={field.name}
           disabled={disabled}
           placeholder={field.placeholder}
-          rows={5}
+          rows={4}
           value={(value as string) || ""}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -100,12 +100,14 @@ const InputField = ({
             checked={(value as boolean) || false}
             onCheckedChange={onChange}
           />
-          <Label htmlFor={field.name}>{field.label}</Label>
+          <Label htmlFor={field.name} className="text-sm">
+            {field.label}
+          </Label>
         </div>
       );
     case "json":
       return (
-        <div className="overflow-hidden rounded-md border">
+        <div className="overflow-hidden rounded-lg border">
           <CodeEditor
             defaultLanguage="json"
             onChange={(v) => onChange(v || "{}")}
@@ -116,7 +118,7 @@ const InputField = ({
       );
     case "code":
       return (
-        <div className="overflow-hidden rounded-md border">
+        <div className="overflow-hidden rounded-lg border">
           <CodeEditor
             defaultLanguage="javascript"
             onChange={(v) => onChange(v || "")}
@@ -145,7 +147,7 @@ const InputField = ({
           <Button
             disabled={!value}
             onClick={() => {
-              if (value) {
+              if (value && typeof value === "string") {
                 navigator.clipboard.writeText(value);
                 toast.success(`${field.label} copied to clipboard`);
               }
@@ -192,20 +194,21 @@ export function ActionConfigFields({
       {actionDefinition.config.map((field) => (
         <div key={field.name} className="space-y-2">
           {field.type !== "checkbox" && (
-            <Label htmlFor={field.name} className="ml-1">
-              {field.label} {field.required && "*"}
+            <Label htmlFor={field.name} className="text-xs font-medium">
+              {field.label}{" "}
+              {field.required && <span className="text-destructive">*</span>}
             </Label>
           )}
 
           <InputField
             field={field}
-            value={config[field.name]}
+            value={(config[field.name] as string) || ""}
             onChange={(val) => onUpdateConfig(field.name, val)}
             disabled={disabled}
           />
 
           {field.description && (
-            <p className="text-muted-foreground text-xs">{field.description}</p>
+            <p className="text-xs text-muted-foreground">{field.description}</p>
           )}
         </div>
       ))}

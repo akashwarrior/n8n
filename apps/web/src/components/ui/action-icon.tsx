@@ -19,7 +19,7 @@ export function ActionIcon({
 
   if (provider) {
     if (typeof provider.icon === "object" && "default" in provider.icon) {
-      let Icon = provider.icon[actionId] || provider.icon["default"];
+      const Icon = provider.icon[actionId] || provider.icon["default"];
       return <Icon className={className} />;
     } else {
       return <provider.icon className={className} />;

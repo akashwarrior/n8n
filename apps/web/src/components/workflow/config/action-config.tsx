@@ -48,9 +48,9 @@ export function ActionConfig({
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-3">
-          <Label className="ml-1" htmlFor="actionCategory">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="actionCategory" className="text-xs font-medium">
             Category
           </Label>
           <Select
@@ -58,7 +58,7 @@ export function ActionConfig({
             onValueChange={handleCategoryChange}
             value={actionType}
           >
-            <SelectTrigger className="w-full" id="actionCategory">
+            <SelectTrigger className="h-9 w-full" id="actionCategory">
               <SelectValue placeholder="Select category" />
             </SelectTrigger>
             <SelectContent>
@@ -74,8 +74,8 @@ export function ActionConfig({
           </Select>
         </div>
 
-        <div className="space-y-3">
-          <Label className="ml-1" htmlFor="actionType">
+        <div className="space-y-2">
+          <Label htmlFor="actionType" className="text-xs font-medium">
             Action
           </Label>
           <Select
@@ -83,7 +83,7 @@ export function ActionConfig({
             onValueChange={handleActionTypeChange}
             value={config?.actionId as string}
           >
-            <SelectTrigger className="w-full" id="actionType">
+            <SelectTrigger className="h-9 w-full" id="actionType">
               <SelectValue placeholder="Select action" />
             </SelectTrigger>
             <SelectContent>

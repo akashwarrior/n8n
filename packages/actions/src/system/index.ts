@@ -1,4 +1,4 @@
-import { GitBranchIcon, SettingsIcon, ZapIcon } from "lucide-react";
+import { GitBranchIcon, GlobeIcon, SettingsIcon } from "lucide-react";
 import type { Provider } from "../types";
 import { createElement } from "react";
 import { httpRequest, httpRequestConfig } from "./actions/http-request";
@@ -11,7 +11,7 @@ export const system: Provider = {
   requireCredential: false,
   icon: {
     "http-request": ({ className }) =>
-      createElement(ZapIcon, { className: className + " text-yellow-400" }),
+      createElement(GlobeIcon, { className: className + " text-yellow-400" }),
     condition: ({ className }) =>
       createElement(GitBranchIcon, { className: className + " text-pink-400" }),
     default: SettingsIcon,

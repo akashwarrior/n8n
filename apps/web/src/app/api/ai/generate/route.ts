@@ -1,4 +1,7 @@
-import { createGoogleGenerativeAI, GoogleGenerativeAIProviderOptions } from "@ai-sdk/google";
+import {
+  createGoogleGenerativeAI,
+  GoogleGenerativeAIProviderOptions,
+} from "@ai-sdk/google";
 import { WorkflowSchema } from "@/lib/ai-schemas";
 import { streamObject } from "ai";
 import { PROVIDERS } from "@n8n/actions";
@@ -16,7 +19,10 @@ function generateSystemPrompt(): string {
       if (action.config.length > 0) {
         const configParts = action.config
           .filter((f) => f.type !== "display")
-          .map((f) => `${f.name}: "${f.default || f.options?.[0].value || f.placeholder || f.label}"`);
+          .map(
+            (f) =>
+              `${f.name}: "${f.default || f.options?.[0].value || f.placeholder || f.label}"`,
+          );
 
         if (configParts.length > 0) {
           prompt += `, ${configParts.join(", ")}`;
@@ -130,7 +136,7 @@ Return the COMPLETE updated workflow with all nodes and edges (including existin
         google: {
           structuredOutputs: false,
         } satisfies GoogleGenerativeAIProviderOptions,
-      }
+      },
     });
 
     return result.toTextStreamResponse();
