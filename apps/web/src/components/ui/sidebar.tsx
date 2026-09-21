@@ -4,7 +4,13 @@ import { cn } from "@/lib/utils";
 import { Slot } from "@radix-ui/react-slot";
 import { Separator } from "@/components/ui/separator";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useState, useEffect, createContext, useContext } from "react";
+import {
+  useState,
+  useEffect,
+  createContext,
+  useContext,
+  useCallback,
+} from "react";
 import {
   Tooltip,
   TooltipContent,
@@ -57,7 +63,7 @@ function SidebarProvider({
   };
 
   // Helper to toggle the sidebar.
-  const toggleSidebar = () => setOpen((open) => !open);
+  const toggleSidebar = useCallback(() => setOpen((open) => !open), [setOpen]);
 
   // Adds a keyboard shortcut to toggle the sidebar.
   useEffect(() => {

@@ -75,7 +75,7 @@ export const WorkflowHeader = ({ workflow }: WorkflowHeaderProps) => {
       setHasUnsavedChanges(true);
       workflow.name = workflowName;
       await api.workflow.update({ id: workflow.id, name: workflowName });
-    } catch (error) {
+    } catch {
       toast.error("Could not update workflow name");
     } finally {
       setHasUnsavedChanges(false);
