@@ -2,7 +2,7 @@ export function WorkflowIcon({ className }: { className?: string }) {
   return (
     <svg
       className={className}
-      fill="none"
+      fill="currentColor"
       height="16"
       viewBox="0 0 305 234"
       width="16"

@@ -416,7 +416,7 @@ export function AccountSettings({ user, children }: AccountSettingsProps) {
                       <span className="text-green-600">Passwords match ✓</span>
                     ) : (
                       <span className="text-orange-600">
-                        Passwords don't match
+                        Passwords don&apos;t match
                       </span>
                     )}
                   </p>
