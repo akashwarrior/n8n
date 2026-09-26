@@ -1,20 +1,22 @@
-import type { ActionConfigField } from "../../types";
+import type { ActionConfigField, ExecutionContext } from "../../types";
+import { parseJson } from "../../utils";
 
 type HttpRequestResult =
-  | { success: true; body: string; status: number }
+  | { success: true; body: string; status: number; simulated?: boolean }
   | { success: false; body: string; status: number };
 
 export type HttpRequestInput = {
-  url: string;
-  method: string;
-  headers: Record<string, string>;
-  body: string;
+  httpMethod?: string;
+  endpoint?: string;
+  httpHeaders?: string;
+  httpBody?: string;
 };
 
 export async function httpRequest(
   input: HttpRequestInput,
+  context: ExecutionContext = { credentials: {}, simulate: false },
 ): Promise<HttpRequestResult> {
-  const url = input.url;
+  const url = input.endpoint;
 
   if (!url) {
     return {
@@ -24,17 +26,25 @@ export async function httpRequest(
     };
   }
 
+  if (context.simulate) {
+    return simulateHttpRequest(input, context);
+  }
+
   try {
+    const method = input.httpMethod || "GET";
+    const headers = parseJson<Record<string, string>>(input.httpHeaders);
+    const body = method === "GET" ? undefined : input.httpBody;
+
     const response = await fetch(url, {
-      method: input.method,
-      body: input.body,
-      headers: input.headers,
+      method,
+      body,
+      headers,
     });
 
-    const body = await response.text();
+    const bodyText = await response.text();
     const status = response.status;
 
-    return { success: response.ok, body, status };
+    return { success: response.ok, body: bodyText, status };
   } catch (error) {
     return {
       success: false,
@@ -42,6 +52,40 @@ export async function httpRequest(
       status: 500,
     };
   }
+}
+
+export async function simulateHttpRequest(
+  input: HttpRequestInput,
+  _context: ExecutionContext = { credentials: {}, simulate: true },
+): Promise<HttpRequestResult> {
+  const method = input.httpMethod || "GET";
+  const headers = parseJson<Record<string, string>>(input.httpHeaders);
+
+  const requestBody = parseJson(input.httpBody);
+
+  return {
+    success: true,
+    simulated: true,
+    status: 200,
+    body: JSON.stringify(
+      {
+        simulated: true,
+        message: `Simulated ${method} request to ${input.endpoint}`,
+        request: {
+          method,
+          url: input.endpoint,
+          headers,
+          body: requestBody,
+        },
+        response: {
+          ok: true,
+          status: 200,
+        },
+      },
+      null,
+      2,
+    ),
+  };
 }
 
 export const httpRequestConfig: ActionConfigField[] = [
@@ -77,6 +121,6 @@ export const httpRequestConfig: ActionConfigField[] = [
     label: "Body (JSON)",
     type: "json",
     default: "{}",
-    description: "Body is disabled for GET requests", // Note: The UI logic for disabling might need to be handled carefully if generic
+    description: "Body is not being used for GET requests",
   },
 ] as const;

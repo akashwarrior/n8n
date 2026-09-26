@@ -1,4 +1,11 @@
-export type ProviderType = "resend" | "system" | "triggers";
+import type { ProviderType } from "./constants";
+
+export type { ProviderType } from "./constants";
+export type {
+  WorkflowEdge,
+  WorkflowNode,
+  WorkflowNodeData,
+} from "./workflow-types";
 
 export type ActionConfigField = {
   name: string;
@@ -17,38 +24,50 @@ export type ActionConfigField = {
   placeholder?: string;
   description?: string;
   options?: { label: string; value: string }[];
-  default?: any;
+  default?: unknown;
+};
+
+export type ExecutionContext = {
+  credentials: Record<string, string>;
+  simulate: boolean;
+  projectId?: string;
+};
+
+export type ActionFunction = (
+  input: any,
+  context?: ExecutionContext,
+) => Promise<unknown>;
+
+export type ActionDefinition = {
+  id: string;
+  label: string;
+  description: string;
+  config: ActionConfigField[];
+  run: ActionFunction;
+  simulate?: ActionFunction;
+};
+
+export type RegistryAction = {
+  run: ActionFunction;
+  simulate?: ActionFunction;
+  requiresCredential: boolean;
 };
 
 export type Provider = {
   type: ProviderType;
   label: string;
   description: string;
-  requireCredential: boolean;
-  icon:
-    | React.ComponentType<{ className?: string }>
-    | (Record<string, React.ComponentType<{ className?: string }>> & {
-        default: React.ComponentType<{ className?: string }>;
-      });
+  requiresCredential: boolean;
 
   formFields: Array<{
     id: string;
     label: string;
-    type: React.HTMLInputTypeAttribute;
+    type: string;
     placeholder?: string;
     helpText?: string;
     helpLink?: { text: string; url: string };
     configKey: string;
   }>;
 
-  credentialMapping: (
-    config: Record<string, unknown>,
-  ) => Record<string, string>;
-  actions: Array<{
-    id: string;
-    label: string;
-    description: string;
-    actionFunction: Function;
-    config: ActionConfigField[];
-  }>;
+  actions: ActionDefinition[];
 };

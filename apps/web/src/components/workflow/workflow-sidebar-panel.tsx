@@ -13,23 +13,13 @@ import { api } from "@/lib/api-client";
 import { CredentialsDialog } from "../settings/credentials-dialog";
 import { ActionConfig } from "./config/action-config";
 import { ActionsList } from "./config/actions-list";
+import { DeleteNodeConfirm } from "./delete-node-confirm";
 
 import { PROVIDERS } from "@n8n/actions";
 import { ProviderType } from "@n8n/actions/types";
 import { CredentialsSelector } from "../ui/credential-selector";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "../ui/sheet";
 import { MultiSelectionPanel } from "./config/multi-selection-panel";
-
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 
 import {
   projectIdAtom,
@@ -41,10 +31,12 @@ import {
   updateNodeAtom,
   workflowIdAtom,
   selectedNodeIdAtom,
+  edgesAtom,
 } from "@/store/workflow-store";
 
 const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
   const nodes = useAtomValue(nodesAtom);
+  const setEdges = useSetAtom(edgesAtom);
   const workflowId = useAtomValue(workflowIdAtom);
   const projectId = useAtomValue(projectIdAtom);
   const isGenerating = useAtomValue(isGeneratingAtom);
@@ -88,7 +80,7 @@ const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
     )!;
 
     try {
-      if (!provider.requireCredential) {
+      if (!provider.requiresCredential) {
         return; // this will trigger finally block and exit the function
       }
       const credentials = await api.credential.getAll({
@@ -124,6 +116,11 @@ const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
     }
 
     const providerType = value as ProviderType;
+    if (providerType === "triggers") {
+      setEdges((edges) =>
+        edges.filter((edge) => edge.target !== selectedNode.id),
+      );
+    }
 
     updateNode({
       id: selectedNode.id,
@@ -165,13 +162,23 @@ const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
               ...selectedNode.data.config,
               ...(selectedNode.data.provider === "triggers" &&
                 selectedNode.data.config?.actionId === "Webhook" && {
-                  webhookUrl: `${
-                    typeof window !== "undefined" ? window.location.origin : ""
-                  }/api/workflows/${workflowId}/webhook`,
-                }),
+                webhookUrl: `${typeof window !== "undefined" ? window.location.origin : ""
+                  }/api/webhooks/${workflowId}`,
+              }),
             }}
             onUpdateConfig={handleUpdateConfig}
           />
+
+          {selectedNode.data.provider &&
+            PROVIDERS.find((p) => p.type === selectedNode.data.provider)
+              ?.requiresCredential && (
+              <CredentialsSelector
+                credentialType={selectedNode.data.provider}
+                onChange={(id) => handleUpdateConfig("credentialId", id)}
+                onOpenSettings={() => setShowCredentialsDialog(true)}
+                value={(selectedNode.data.config?.credentialId as string) || ""}
+              />
+            )}
 
           <div className="space-y-2">
             <Label htmlFor="label" className="text-xs font-medium">
@@ -204,7 +211,7 @@ const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
       )}
 
       <div className="shrink-0 border-t border-border bg-muted/30 p-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-1">
             <Button
               size="sm"
@@ -232,39 +239,14 @@ const SidebarContent = ({ selectedNodeId }: { selectedNodeId: string }) => {
               <Trash2 className="size-4" />
             </Button>
           </div>
-
-          {selectedNode.data.provider &&
-            PROVIDERS.find((p) => p.type === selectedNode.data.provider)
-              ?.requireCredential && (
-              <CredentialsSelector
-                credentialType={selectedNode.data.provider}
-                label="Credential"
-                onChange={(id) => handleUpdateConfig("credentialId", id)}
-                onOpenSettings={() => setShowCredentialsDialog(true)}
-                value={(selectedNode.data.config?.credentialId as string) || ""}
-              />
-            )}
         </div>
       </div>
 
-      <AlertDialog
-        onOpenChange={setShowDeleteNodeAlert}
+      <DeleteNodeConfirm
         open={showDeleteNodeAlert}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Node</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this node? This action cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={setShowDeleteNodeAlert}
+        onConfirm={handleDelete}
+      />
 
       <CredentialsDialog
         onOpenChange={setShowCredentialsDialog}

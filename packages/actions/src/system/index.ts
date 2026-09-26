@@ -1,38 +1,34 @@
-import { GitBranchIcon, GlobeIcon, SettingsIcon } from "lucide-react";
 import type { Provider } from "../types";
-import { createElement } from "react";
-import { httpRequest, httpRequestConfig } from "./actions/http-request";
-import { condition, conditionConfig } from "./actions/condition";
+import { ACTION_IDS, PROVIDER_TYPES } from "../constants";
+import {
+  httpRequest,
+  simulateHttpRequest,
+  httpRequestConfig,
+} from "./actions/http-request";
+import { condition, simulateCondition, conditionConfig } from "./actions/condition";
 
 export const system: Provider = {
-  type: "system",
+  type: PROVIDER_TYPES.SYSTEM,
   label: "System",
   description: "System actions",
-  requireCredential: false,
-  icon: {
-    "http-request": ({ className }) =>
-      createElement(GlobeIcon, { className: className + " text-yellow-400" }),
-    condition: ({ className }) =>
-      createElement(GitBranchIcon, { className: className + " text-pink-400" }),
-    default: SettingsIcon,
-  },
-
+  requiresCredential: false,
   formFields: [],
-  credentialMapping: () => ({}),
 
   actions: [
     {
-      id: "http-request",
+      id: ACTION_IDS.HTTP_REQUEST,
       label: "HTTP Request",
       description: "Make an HTTP request",
-      actionFunction: httpRequest,
+      run: httpRequest,
+      simulate: simulateHttpRequest,
       config: httpRequestConfig,
     },
     {
-      id: "condition",
+      id: ACTION_IDS.CONDITION,
       label: "Condition",
       description: "Check a condition",
-      actionFunction: condition,
+      run: condition,
+      simulate: simulateCondition,
       config: conditionConfig,
     },
   ],

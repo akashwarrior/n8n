@@ -1,49 +1,35 @@
-import { Clock, Play, Webhook } from "lucide-react";
 import type { Provider } from "../types";
-import { createElement } from "react";
-import { scheduleConfig } from "./actions/schedule";
-import { webhookConfig } from "./actions/webhook";
-
-const none = () => {};
+import { ACTION_IDS, PROVIDER_TYPES } from "../constants";
+import { buildScheduleEvent, scheduleConfig } from "./actions/schedule";
+import { buildWebhookPayload, webhookConfig } from "./actions/webhook";
 
 export const triggers: Provider = {
-  type: "triggers",
+  type: PROVIDER_TYPES.TRIGGERS,
   label: "Triggers",
   description: "Workflow triggers",
-  requireCredential: false,
-  icon: {
-    Manual: ({ className }) =>
-      createElement(Play, { className: className + " text-emerald-500" }),
-    Schedule: ({ className }) =>
-      createElement(Clock, { className: className + " text-orange-500" }),
-    Webhook: ({ className }) =>
-      createElement(Webhook, { className: className + " text-blue-500" }),
-    default: Play,
-  },
-
+  requiresCredential: false,
   formFields: [],
-  credentialMapping: () => ({}),
 
   actions: [
     {
-      id: "Manual",
+      id: ACTION_IDS.MANUAL,
       label: "Manual Trigger",
       description: "Trigger the workflow manually",
-      actionFunction: none,
+      run: async (input) => input.payload ?? {},
       config: [],
     },
     {
-      id: "Schedule",
+      id: ACTION_IDS.SCHEDULE,
       label: "Schedule Trigger",
       description: "Trigger the workflow on a schedule",
-      actionFunction: none,
+      run: async (input) => buildScheduleEvent(input),
       config: scheduleConfig,
     },
     {
-      id: "Webhook",
+      id: ACTION_IDS.WEBHOOK,
       label: "Webhook Trigger",
       description: "Trigger the workflow via HTTP request",
-      actionFunction: none,
+      run: async (input) => buildWebhookPayload(input, input.payload),
       config: webhookConfig,
     },
   ],

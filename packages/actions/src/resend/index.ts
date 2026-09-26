@@ -1,13 +1,16 @@
-import { MailIcon } from "lucide-react";
 import type { Provider } from "../types";
-import { sendEmail, sendEmailConfig } from "./actions/send-email";
+import { ACTION_IDS, PROVIDER_TYPES } from "../constants";
+import {
+  sendEmail,
+  simulateSendEmail,
+  sendEmailConfig,
+} from "./actions/send-email";
 
 export const resend: Provider = {
-  type: "resend",
+  type: PROVIDER_TYPES.RESEND,
   label: "Resend",
   description: "Send transactional emails",
-  requireCredential: true,
-  icon: MailIcon,
+  requiresCredential: true,
 
   formFields: [
     {
@@ -32,23 +35,13 @@ export const resend: Provider = {
     },
   ],
 
-  credentialMapping: (config) => {
-    const creds: Record<string, string> = {};
-    if (config.apiKey) {
-      creds.RESEND_API_KEY = String(config.apiKey);
-    }
-    if (config.fromEmail) {
-      creds.RESEND_FROM_EMAIL = String(config.fromEmail);
-    }
-    return creds;
-  },
-
   actions: [
     {
-      id: "send-email",
+      id: ACTION_IDS.SEND_EMAIL,
       label: "Send Email",
       description: "Send an email via Resend",
-      actionFunction: sendEmail,
+      run: sendEmail,
+      simulate: simulateSendEmail,
       config: sendEmailConfig,
     },
   ],

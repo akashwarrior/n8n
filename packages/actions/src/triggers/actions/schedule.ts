@@ -1,5 +1,35 @@
 import type { ActionConfigField } from "../../types";
 
+export function buildSchedulePayload(
+  config: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const now = new Date();
+  return {
+    timestamp: now.toISOString(),
+    dayOfWeek: now.getDay(),
+    dayOfMonth: now.getDate(),
+    hours: config.scheduleHours ?? now.getHours(),
+    minutes: config.scheduleMinutes ?? now.getMinutes(),
+    seconds: config.scheduleSeconds ?? now.getSeconds(),
+    timezone:
+      config.scheduleTimezone ??
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+}
+
+export function buildScheduleEvent(config: Record<string, unknown> = {}) {
+  return {
+    event: "schedule",
+    schedule: {
+      hours: config.scheduleHours ?? "0",
+      minutes: config.scheduleMinutes ?? "0",
+      seconds: config.scheduleSeconds ?? "0",
+      timezone: config.scheduleTimezone ?? "UTC",
+    },
+    ...buildSchedulePayload(config),
+  };
+}
+
 export const scheduleConfig: ActionConfigField[] = [
   {
     name: "scheduleHours",

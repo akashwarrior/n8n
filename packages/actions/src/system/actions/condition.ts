@@ -21,6 +21,12 @@ export async function condition({
   }
 }
 
+export async function simulateCondition(
+  input: ConditionInput,
+): Promise<ConditionResult> {
+  return condition(input);
+}
+
 export const conditionConfig: ActionConfigField[] = [
   {
     name: "condition",

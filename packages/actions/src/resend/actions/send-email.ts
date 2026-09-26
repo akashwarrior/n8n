@@ -1,8 +1,9 @@
 import { Resend } from "resend";
-import type { ActionConfigField } from "../../types";
+import type { ActionConfigField, ExecutionContext } from "../../types";
+import { randomId } from "../../utils";
 
 type SendEmailResult =
-  | { success: true; id: string }
+  | { success: true; id: string; simulated?: boolean }
   | { success: false; error: string };
 
 export type SendEmailInput = {
@@ -14,8 +15,9 @@ export type SendEmailInput = {
 
 export async function sendEmail(
   input: SendEmailInput,
+  context: ExecutionContext = { credentials: {}, simulate: false },
 ): Promise<SendEmailResult> {
-  const credentials = {} as Record<string, string>;
+  const credentials = context.credentials;
 
   const apiKey = credentials.RESEND_API_KEY;
   const fromEmail = credentials.RESEND_FROM_EMAIL;
@@ -34,6 +36,10 @@ export async function sendEmail(
       error:
         "RESEND_FROM_EMAIL is not configured. Please add it in Project Credentials.",
     };
+  }
+
+  if (context.simulate) {
+    return simulateSendEmail(input, context);
   }
 
   try {
@@ -60,6 +66,17 @@ export async function sendEmail(
       error: `Failed to send email`,
     };
   }
+}
+
+export async function simulateSendEmail(
+  input: SendEmailInput,
+  _context: ExecutionContext = { credentials: {}, simulate: true },
+): Promise<SendEmailResult> {
+  return {
+    success: true,
+    id: randomId("sim"),
+    simulated: true,
+  };
 }
 
 export const sendEmailConfig: ActionConfigField[] = [
