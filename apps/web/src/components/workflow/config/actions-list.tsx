@@ -11,19 +11,19 @@ import { ArrowRightIcon, Search } from "lucide-react";
 import { ActionIcon } from "@/components/ui/action-icon";
 
 type ActionGridItemProps = {
-  lable: string;
+  label: string;
   description: string;
   disabled?: boolean;
   type: ProviderType;
-  onclick: () => void;
+  onClick: () => void;
 };
 
 function ActionGridItem({
   type,
-  lable,
+  label,
   description,
   disabled,
-  onclick,
+  onClick,
 }: ActionGridItemProps) {
   return (
     <Button
@@ -33,11 +33,11 @@ function ActionGridItem({
         disabled && "opacity-50 cursor-not-allowed",
       )}
       disabled={disabled}
-      onClick={onclick}
+      onClick={onClick}
     >
       <ActionIcon type={type} className="size-6" />
       <div className="flex flex-col items-start gap-1 flex-1 overflow-hidden text-left">
-        <p className="font-medium text-sm">{lable}</p>
+        <p className="font-medium text-sm">{label}</p>
         <p className="text-xs text-muted-foreground whitespace-pre-wrap">
           {description}
         </p>
@@ -92,11 +92,11 @@ export function ActionsList({ disabled, onUpdateConfig }: ActionGridProps) {
         {filteredProviders.map((provider) => (
           <ActionGridItem
             key={provider.type}
-            lable={provider.label}
+            label={provider.label}
             description={provider.description}
             disabled={disabled}
             type={provider.type}
-            onclick={() =>
+            onClick={() =>
               handleUpdateConfig(provider.type, provider.actions[0].id)
             }
           />
