@@ -7,7 +7,8 @@ A workflow automation platform built with a modern TypeScript monorepo architect
 ```
 n8n/
 ├── apps/
-│   └── web/              # Next.js frontend application
+│   ├── web/              # Next.js frontend application
+│   └── executor/         # Background worker that runs workflow executions
 ├── packages/
 │   ├── actions/          # Workflow action providers & configurations
 │   └── db/               # Prisma database layer (PostgreSQL)
@@ -69,16 +70,31 @@ n8n/
 
 ## Apps & Packages
 
-| Name           | Path               | Description                         |
-| -------------- | ------------------ | ----------------------------------- |
-| `web`          | `apps/web`         | Frontend web application            |
-| `@n8n/actions` | `packages/actions` | Action providers for workflow nodes |
-| `@n8n/db`      | `packages/db`      | Database client and Prisma schema   |
+| Name           | Path               | Description                             |
+| -------------- | ------------------ | --------------------------------------- |
+| `web`          | `apps/web`         | Frontend web application                |
+| `executor`     | `apps/executor`    | Redis-stream worker that runs workflows |
+| `@n8n/actions` | `packages/actions` | Action providers for workflow nodes     |
+| `@n8n/db`      | `packages/db`      | Database client and Prisma schema       |
+
+## How executions run
+
+1. The web app saves an execution and pushes it to the `executions` Redis stream.
+2. The executor consumes that stream, loads the workflow + credentials, and
+   walks the graph from the trigger node in topological order.
+   - Data flows between nodes via `{{NodeName.field}}` expressions.
+   - Condition nodes short-circuit downstream nodes when the condition is false.
+3. Nodes requiring an API key / authentication that cannot be verified
+   (e.g. Resend) are **simulated**: they succeed with a plausible mocked
+   output (marked `"simulated": true`) instead of failing. Set
+   `EXECUTOR_SIMULATE_ALL=true` to simulate every node.
+4. Status, input, output, error and duration are persisted per node and shown
+   in the Executions UI.
 
 ## Scripts
 
 | Command      | Description                 |
 | ------------ | --------------------------- |
-| `pnpm dev`   | Start all apps in dev mode  |
+| `pnpm dev`   | Start web app + executor    |
 | `pnpm build` | Build all apps and packages |
 | `pnpm lint`  | Lint all packages           |

@@ -1,12 +1,20 @@
 import { NextResponse, NextRequest } from "next/server";
 import { auth } from "./lib/auth";
 
-const publicRoutes = ["/api/auth", "/login", "/signup", "/landing"];
+const publicPageRoutes = new Set(["/login", "/signup", "/landing"]);
+
+function isPublicRoute(pathname: string) {
+  return (
+    pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/webhooks") ||
+    publicPageRoutes.has(pathname)
+  );
+}
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  if (publicRoutes.some((route) => pathname.startsWith(route))) {
+  if (isPublicRoute(pathname)) {
     return NextResponse.next();
   }
 
@@ -21,7 +29,7 @@ export async function proxy(req: NextRequest) {
     }
     return NextResponse.json(
       { success: false, message: "authentication failed" },
-      { status: 403 },
+      { status: 401 },
     );
   }
 
@@ -37,7 +45,6 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   matcher: [
-    // Exclude static files, image optimizations, and .png files
-    "/((?!_next/static|_next/image|.*\\.png$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp)$).*)",
   ],
 };
