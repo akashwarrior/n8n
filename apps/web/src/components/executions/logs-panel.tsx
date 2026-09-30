@@ -22,19 +22,20 @@ import {
 import {
   logsPanelOpenAtom,
   activeTabAtom,
-  selectNodeAtom,
   selectedExecutionAtom,
   selectedNodeAtom,
+} from "@/store/execution-store";
+import {
   formatDuration,
   getStatusConfig,
   isActiveStatus,
   getNodeDisplayInfo,
-} from "@/store/execution-store";
+} from "@/lib/execution-ui";
 
 export function LogsPanel() {
   const [isPanelOpen, setIsPanelOpen] = useAtom(logsPanelOpenAtom);
   const [activeTab, setActiveTab] = useAtom(activeTabAtom);
-  const selectNode = useSetAtom(selectNodeAtom);
+  const selectNode = useSetAtom(selectedNodeAtom);
   const execution = useAtomValue(selectedExecutionAtom);
   const selectedNode = useAtomValue(selectedNodeAtom);
 

@@ -1,235 +1,194 @@
-import type { Edge, EdgeChange, Node, NodeChange } from "@xyflow/react";
+import type { EdgeChange, NodeChange } from "@xyflow/react";
 import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
-import { atom } from "jotai";
+import { atom, type Getter, type Setter } from "jotai";
 import { api } from "@/lib/api-client";
-import type { ProviderType } from "@n8n/actions/types";
-import { ExecutionStatus } from "@n8n/db";
-
-export type WorkflowNodeData = {
-  label?: string;
-  description?: string;
-  provider?: ProviderType;
-  config?: Record<string, unknown>;
-  status?: ExecutionStatus;
-  enabled?: boolean;
-};
-
-export type WorkflowNode = Node<WorkflowNodeData>;
-export type WorkflowEdge = Edge;
+import type {
+  WorkflowEdge,
+  WorkflowNode,
+  WorkflowNodeData,
+} from "@/lib/workflow-types";
 
 export const nodesAtom = atom<WorkflowNode[]>([]);
 export const edgesAtom = atom<WorkflowEdge[]>([]);
-export const selectedNodeIdAtom = atom<string | null>(null);
 export const isGeneratingAtom = atom(false);
 export const showWorkflowPanelAtom = atom(false);
-
 export const workflowIdAtom = atom<string>("");
 export const projectIdAtom = atom<string>("");
 export const showExecutionTabAtom = atom<boolean>(false);
+export const hasUnsavedChangesAtom = atom(false);
 
-let autosaveTimeoutId: NodeJS.Timeout | null = null;
-const AUTOSAVE_DELAY = 1000;
+export const selectedNodeIdAtom = atom<string | null>((get) => {
+  const selected = get(nodesAtom).find((n) => n.selected);
+  return selected?.id ?? null;
+});
 
+type HistoryState = { nodes: WorkflowNode[]; edges: WorkflowEdge[] };
+const historyAtom = atom<HistoryState[]>([]);
+const futureAtom = atom<HistoryState[]>([]);
+
+const MAX_HISTORY = 50;
+
+const saveHistoryAtom = atom(null, (get, set) => {
+  const history = get(historyAtom);
+  const next = [...history, { nodes: get(nodesAtom), edges: get(edgesAtom) }];
+  if (next.length > MAX_HISTORY) next.shift();
+  set(historyAtom, next);
+  set(futureAtom, []);
+});
+
+let autosaveTimeout: NodeJS.Timeout | null = null;
 export const autosaveAtom = atom(
   null,
-  async (get, set, options?: { immediate: boolean }) => {
-    const workflowId = get(workflowIdAtom);
-    const nodes = get(nodesAtom);
-    const edges = get(edgesAtom);
-
-    const saveFunc = async () => {
+  async (get, set, opts?: { immediate: boolean }) => {
+    const save = async () => {
       try {
-        await api.workflow.update({ id: workflowId, nodes, edges });
+        await api.workflow.update({
+          id: get(workflowIdAtom),
+          nodes: get(nodesAtom),
+          edges: get(edgesAtom),
+        });
         set(hasUnsavedChangesAtom, false);
-      } catch (error) {
-        console.error("Autosave failed:", error);
+      } catch (e) {
+        console.error("Autosave failed:", e);
       }
     };
-
-    if (options?.immediate) {
-      await saveFunc();
+    if (opts?.immediate) {
+      await save();
     } else {
-      if (autosaveTimeoutId) {
-        clearTimeout(autosaveTimeoutId);
-      }
-      autosaveTimeoutId = setTimeout(saveFunc, AUTOSAVE_DELAY);
+      if (autosaveTimeout) clearTimeout(autosaveTimeout);
+      autosaveTimeout = setTimeout(save, 1000);
     }
   },
 );
 
+function markDirty(set: Setter, opts?: { immediate: boolean }) {
+  set(hasUnsavedChangesAtom, true);
+  set(autosaveAtom, opts);
+}
+
 export const onNodesChangeAtom = atom(
   null,
   (get, set, changes: NodeChange[]) => {
-    const currentNodes = get(nodesAtom);
-    const newNodes = applyNodeChanges(changes, currentNodes) as WorkflowNode[];
-    set(nodesAtom, newNodes);
-    let hadSelected = 0;
+    const isRemoveOrDrop = changes.some(
+      (c) => c.type === "remove" || (c.type === "position" && c.dragging === false),
+    );
+    const isRemove = changes.some((c) => c.type === "remove");
+    const isNotSelect = changes.some((c) => c.type !== "select");
 
-    for (const change of changes) {
-      if (change.type === "select") {
-        hadSelected++;
-        if (change.selected) {
-          set(selectedNodeIdAtom, change.id);
-        } else if (change.id == get(selectedNodeIdAtom)) {
-          set(selectedNodeIdAtom, null);
-        }
-      } else if (change.type === "remove") {
-        if (
-          get(selectedNodeIdAtom) == null ||
-          change.id === get(selectedNodeIdAtom)
-        ) {
-          set(showWorkflowPanelAtom, false);
-          set(selectedNodeIdAtom, null);
-        }
-      }
-    }
-
-    if (hadSelected < changes.length) {
-      // dont save if nodes only being selected/deselected
-      set(autosaveAtom);
-    }
+    if (isRemoveOrDrop) set(saveHistoryAtom);
+    set(nodesAtom, applyNodeChanges(changes, get(nodesAtom)) as WorkflowNode[]);
+    if (isRemove) set(showWorkflowPanelAtom, false);
+    if (isNotSelect) markDirty(set);
   },
 );
 
 export const onEdgesChangeAtom = atom(
   null,
   (get, set, changes: EdgeChange[]) => {
-    const currentEdges = get(edgesAtom);
-    const newEdges = applyEdgeChanges(changes, currentEdges);
-    set(edgesAtom, newEdges);
-
-    const hadDeletions = changes.some((change) => change.type === "remove");
-    set(autosaveAtom, { immediate: hadDeletions });
+    const hasRemove = changes.some((c) => c.type === "remove");
+    if (hasRemove) set(saveHistoryAtom);
+    set(edgesAtom, applyEdgeChanges(changes, get(edgesAtom)));
+    if (hasRemove) markDirty(set, { immediate: true });
   },
 );
 
-export const addNodeAtom = atom(null, (get, set, node: WorkflowNode) => {
-  const currentNodes = get(nodesAtom);
-  const currentEdges = get(edgesAtom);
-  const history = get(historyAtom);
-
-  set(historyAtom, [...history, { nodes: currentNodes, edges: currentEdges }]);
-  set(futureAtom, []);
-
-  const newNode = { ...node, selected: true };
-  set(nodesAtom, [
-    ...currentNodes.map((node) => ({ ...node, selected: false })),
-    newNode,
-  ]);
-  set(hasUnsavedChangesAtom, true);
-  set(selectedNodeIdAtom, newNode.id);
-  set(autosaveAtom, { immediate: true });
+export const addEdgeAtom = atom(null, (get, set, edge: WorkflowEdge) => {
+  set(saveHistoryAtom);
+  set(edgesAtom, [...get(edgesAtom), edge]);
+  markDirty(set, { immediate: true });
 });
+
+function addNodeWithEdge(
+  get: Getter,
+  set: Setter,
+  node: WorkflowNode,
+  edge?: WorkflowEdge,
+) {
+  set(saveHistoryAtom);
+  set(nodesAtom, [
+    ...get(nodesAtom).map((n) => ({ ...n, selected: false })),
+    { ...node, selected: true },
+  ]);
+  if (edge) set(edgesAtom, [...get(edgesAtom), edge]);
+  markDirty(set, { immediate: true });
+}
+
+export const addNodeAtom = atom(null, (get, set, node: WorkflowNode) => {
+  addNodeWithEdge(get, set, node);
+});
+
+export const addNodeWithEdgeAtom = atom(
+  null,
+  (get, set, { node, edge }: { node: WorkflowNode; edge: WorkflowEdge }) => {
+    addNodeWithEdge(get, set, node, edge);
+  },
+);
 
 export const updateNodeAtom = atom(
   null,
   (get, set, { id, data }: { id: string; data: Partial<WorkflowNodeData> }) => {
-    const currentNodes = get(nodesAtom);
-
-    const newNodes = currentNodes.map((node) => {
-      if (node.id === id) {
-        return {
-          ...node,
-          data: { ...node.data, ...data },
-        };
-      }
-      return node;
-    });
-
-    set(nodesAtom, newNodes);
-    set(hasUnsavedChangesAtom, true);
-    set(autosaveAtom);
+    set(saveHistoryAtom);
+    set(
+      nodesAtom,
+      get(nodesAtom).map((n) =>
+        n.id === id ? { ...n, data: { ...n.data, ...data } } : n,
+      ),
+    );
+    markDirty(set);
   },
 );
 
+function deleteNodes(
+  get: Getter,
+  set: Setter,
+  predicate: (node: WorkflowNode) => boolean,
+) {
+  set(saveHistoryAtom);
+  const removedIds = new Set(
+    get(nodesAtom).filter(predicate).map((n) => n.id),
+  );
+  set(nodesAtom, get(nodesAtom).filter((n) => !predicate(n)));
+  set(
+    edgesAtom,
+    get(edgesAtom).filter(
+      (e) => !removedIds.has(e.source) && !removedIds.has(e.target),
+    ),
+  );
+  set(showWorkflowPanelAtom, false);
+  markDirty(set, { immediate: true });
+}
+
 export const deleteNodeAtom = atom(null, (get, set, nodeId: string) => {
-  const currentNodes = get(nodesAtom);
-
-  const currentEdges = get(edgesAtom);
-  const history = get(historyAtom);
-  set(historyAtom, [...history, { nodes: currentNodes, edges: currentEdges }]);
-  set(futureAtom, []);
-
-  const newNodes = currentNodes.filter((node) => node.id !== nodeId);
-  set(nodesAtom, newNodes);
-
-  set(hasUnsavedChangesAtom, true);
-
-  set(autosaveAtom, { immediate: true });
+  deleteNodes(get, set, (n) => n.id === nodeId);
 });
 
 export const deleteSelectedItemsAtom = atom(null, (get, set) => {
-  const currentNodes = get(nodesAtom);
-  const currentEdges = get(edgesAtom);
-  const history = get(historyAtom);
-  set(historyAtom, [...history, { nodes: currentNodes, edges: currentEdges }]);
-  set(futureAtom, []);
-
-  const newNodes = currentNodes.filter((node) => !node.selected);
-
-  set(nodesAtom, newNodes);
-  set(selectedNodeIdAtom, null);
-
-  set(hasUnsavedChangesAtom, true);
-  set(autosaveAtom, { immediate: true });
+  deleteNodes(get, set, (n) => n.selected === true);
 });
 
-export const hasUnsavedChangesAtom = atom(false);
-
-type HistoryState = {
-  nodes: WorkflowNode[];
-  edges: WorkflowEdge[];
-};
-
-const historyAtom = atom<HistoryState[]>([]);
-const futureAtom = atom<HistoryState[]>([]);
+function restoreState(
+  get: Getter,
+  set: Setter,
+  fromAtom: typeof historyAtom,
+  toAtom: typeof futureAtom,
+) {
+  const stack = get(fromAtom);
+  if (!stack.length) return;
+  set(toAtom, [...get(toAtom), { nodes: get(nodesAtom), edges: get(edgesAtom) }]);
+  const nextStack = [...stack];
+  const state = nextStack.pop()!;
+  set(fromAtom, nextStack);
+  set(nodesAtom, state.nodes);
+  set(edgesAtom, state.edges);
+  markDirty(set);
+}
 
 export const undoAtom = atom(null, (get, set) => {
-  const history = get(historyAtom);
-  if (history.length === 0) {
-    return;
-  }
-
-  const currentNodes = get(nodesAtom);
-  const currentEdges = get(edgesAtom);
-  const future = get(futureAtom);
-
-  set(futureAtom, [...future, { nodes: currentNodes, edges: currentEdges }]);
-
-  const newHistory = [...history];
-  const previousState = newHistory.pop();
-  if (!previousState) {
-    return;
-  }
-  set(historyAtom, newHistory);
-  set(nodesAtom, previousState.nodes);
-  set(edgesAtom, previousState.edges);
-
-  set(hasUnsavedChangesAtom, true);
+  restoreState(get, set, historyAtom, futureAtom);
 });
 
 export const redoAtom = atom(null, (get, set) => {
-  const future = get(futureAtom);
-  if (future.length === 0) {
-    return;
-  }
-
-  const currentNodes = get(nodesAtom);
-  const currentEdges = get(edgesAtom);
-  const history = get(historyAtom);
-
-  set(historyAtom, [...history, { nodes: currentNodes, edges: currentEdges }]);
-
-  const newFuture = [...future];
-  const nextState = newFuture.pop();
-  if (!nextState) {
-    return;
-  }
-  set(futureAtom, newFuture);
-  set(nodesAtom, nextState.nodes);
-  set(edgesAtom, nextState.edges);
-
-  set(hasUnsavedChangesAtom, true);
+  restoreState(get, set, futureAtom, historyAtom);
 });
 
 export const canUndoAtom = atom((get) => get(historyAtom).length > 0);

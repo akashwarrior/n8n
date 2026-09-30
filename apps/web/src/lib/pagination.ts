@@ -1,4 +1,3 @@
-import { ProviderType } from "@n8n/actions/types";
 import { z } from "zod";
 
 export const ALLOWED_ORDER_FIELDS = [
@@ -19,10 +18,12 @@ export type PaginatedParams = {
   orderByField: OrderByField;
 };
 
+export const PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50] as const;
+
 export const defaultParams: Readonly<PaginatedParams> = {
   query: undefined,
   skip: 0,
-  limit: 10,
+  limit: PAGE_SIZE_OPTIONS[0],
   orderBy: "desc",
   orderByField: "createdAt",
 };
@@ -92,86 +93,12 @@ export function parsePaginationParams(searchParams: URLSearchParams) {
   return paginationSchema.safeParse(Object.fromEntries(searchParams.entries()));
 }
 
-const positionSchema = z.object({ x: z.number(), y: z.number() });
-
-const nodeDataSchema = z.object({
-  label: z.string().optional(),
-  provider: z.string().optional(),
-  config: z.record(z.string(), z.unknown()).optional(),
-});
-
-const workflowNodeSchema = z.object({
-  id: z.string(),
-  type: z.string(),
-  position: positionSchema,
-  data: nodeDataSchema,
-});
-
-const workflowEdgeSchema = z.object({
-  id: z.string(),
-  source: z.string(),
-  target: z.string(),
-});
-
-export const credentialsCreateSchema = z.object({
-  name: z.string().min(1).max(50),
-  type: z.string() as z.ZodType<ProviderType>,
-  config: z.record(z.string(), z.unknown()),
-  projectId: z.string().min(1),
-});
-
-export const credentialsUpdateSchema = z.object({
-  name: z.string().min(1).max(255).optional(),
-  type: z.string().optional() as z.ZodType<ProviderType | undefined>,
-  config: z.record(z.string(), z.unknown()).optional(),
-});
-
-export const projectCreateSchema = z.object({
-  name: z.string().min(1).max(255),
-  description: z.string().max(1000).optional(),
-});
-
-export const projectUpdateSchema = z.object({
-  name: z.string().min(1).max(255).optional(),
-  description: z.string().max(1000).optional(),
-});
-
-export const workflowCreateSchema = z.object({
-  name: z.string().min(1).max(255),
-  description: z.string().max(1000).optional(),
-  nodes: z.array(workflowNodeSchema),
-  edges: z.array(workflowEdgeSchema),
-  projectId: z.string().min(1),
-});
-
-export const workflowUpdateSchema = z.object({
-  name: z.string().min(1).max(255).optional(),
-  description: z.string().max(1000).optional(),
-  nodes: z.array(workflowNodeSchema).optional(),
-  edges: z.array(workflowEdgeSchema).optional(),
-  active: z.boolean().optional(),
-});
-
-export const executionCreateSchema = z.object({
-  projectId: z.string().min(1),
-  nodes: z.array(workflowNodeSchema),
-});
-
-export async function parseBody<T>(
-  req: Request,
-  schema: z.ZodSchema<T>,
-): Promise<{ success: true; data: T } | { success: false; error: string }> {
-  try {
-    const json = await req.json();
-    const result = schema.safeParse(json);
-    if (!result.success) {
-      const issues = result.error.issues
-        .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-        .join(", ");
-      return { success: false, error: issues };
-    }
-    return { success: true, data: result.data };
-  } catch {
-    return { success: false, error: "Invalid JSON body" };
+export function processPaginatedResult<T>(
+  result: T[],
+  limit: number,
+): { data: T[]; hasMore: boolean } {
+  if (result.length === limit + 1) {
+    return { data: result.slice(0, -1), hasMore: true };
   }
+  return { data: result, hasMore: false };
 }

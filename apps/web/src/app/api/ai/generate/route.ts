@@ -2,7 +2,7 @@ import {
   createGoogleGenerativeAI,
   GoogleGenerativeAIProviderOptions,
 } from "@ai-sdk/google";
-import { WorkflowSchema } from "@/lib/ai-schemas";
+import { edgeSchema, nodeSchema, workflowSchema } from "@/lib/validation";
 import { streamObject } from "ai";
 import { PROVIDERS } from "@n8n/actions";
 import { z } from "zod";
@@ -79,11 +79,11 @@ ${prompt}
 const systemPrompt = generateSystemPrompt();
 
 const requestSchema = z.object({
-  prompt: z.string().min(1, "Prompt is required"),
+  prompt: z.string().trim().min(5, "Prompt is required").max(2000),
   existingWorkflow: z
     .object({
-      nodes: z.array(z.any()).optional(),
-      edges: z.array(z.any()).optional(),
+      nodes: z.array(nodeSchema).max(100).optional(),
+      edges: z.array(edgeSchema).max(200).optional(),
     })
     .optional(),
 });
@@ -93,22 +93,28 @@ export async function POST(request: Request) {
     const aiApiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 
     if (!aiApiKey) {
-      return new Response(
-        JSON.stringify({ error: "Missing GOOGLE_GENERATIVE_AI_API_KEY" }),
-        { status: 500 },
+      return Response.json(
+        { error: "AI workflow generation is not configured" },
+        { status: 503 },
       );
     }
 
     const google = createGoogleGenerativeAI({ apiKey: aiApiKey });
 
-    const json = await request.json();
+    let json: unknown;
+    try {
+      json = await request.json();
+    } catch {
+      return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+
     const parsedBody = requestSchema.safeParse(json);
 
     if (!parsedBody.success) {
       const issues = parsedBody.error.issues
         .map((issue) => issue.message)
         .join(", ");
-      return new Response(JSON.stringify({ error: issues }), { status: 400 });
+      return Response.json({ error: issues }, { status: 400 });
     }
 
     const { prompt: userPrompt, existingWorkflow } = parsedBody.data;
@@ -128,10 +134,13 @@ Return the COMPLETE updated workflow with all nodes and edges (including existin
     }
 
     const result = streamObject({
-      model: google("gemini-2.5-flash-lite-preview-09-2025"),
+      model: google(
+        process.env.GOOGLE_GENERATIVE_AI_MODEL ||
+          "gemini-2.5-flash-lite-preview-09-2025",
+      ),
       system: systemPrompt,
       prompt: fullPrompt,
-      schema: WorkflowSchema,
+      schema: workflowSchema,
       providerOptions: {
         google: {
           structuredOutputs: false,
@@ -142,13 +151,10 @@ Return the COMPLETE updated workflow with all nodes and edges (including existin
     return result.toTextStreamResponse();
   } catch (error) {
     console.error("Failed to generate workflow:", error);
-    return new Response(
-      JSON.stringify({
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to generate workflow",
-      }),
+    return Response.json(
+      {
+        error: "Failed to generate workflow",
+      },
       { status: 500 },
     );
   }

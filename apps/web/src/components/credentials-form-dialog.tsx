@@ -6,7 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Label } from "@/components/ui/label";
-import { api, type Credentials } from "@/lib/api-client";
+import {
+  api,
+  type Credentials,
+  type credentialsUpdateInput,
+} from "@/lib/api-client";
 import type { ProviderType } from "@n8n/actions/types";
 import { PROVIDERS } from "@n8n/actions";
 import { useAtomValue } from "jotai";
@@ -67,11 +71,13 @@ export function CredentialsFormDialog({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const requiredFields = provider?.formFields || [];
-    for (const field of requiredFields) {
-      if (!formData.config[field.configKey]?.trim()) {
-        toast.error(`${field.label} is required`);
-        return;
+    if (mode === "create") {
+      const requiredFields = provider?.formFields || [];
+      for (const field of requiredFields) {
+        if (!formData.config[field.configKey]?.trim()) {
+          toast.error(`${field.label} is required`);
+          return;
+        }
       }
     }
 
@@ -84,11 +90,19 @@ export function CredentialsFormDialog({
     let toastError = "Failed to update credentials";
 
     if (mode === "edit" && credentials && "id" in credentials) {
-      promise = api.credential.update({
+      const changedConfig = Object.fromEntries(
+        Object.entries(formData.config).filter(([, value]) => value.trim()),
+      );
+      const updateData: credentialsUpdateInput = {
         id: credentials.id,
         name: credentialsName,
-        config: formData.config,
-      });
+      };
+
+      if (Object.keys(changedConfig).length > 0) {
+        updateData.config = changedConfig;
+      }
+
+      promise = api.credential.update(updateData);
     } else {
       promise = api.credential.create({
         name: credentialsName,
@@ -183,12 +197,16 @@ export function CredentialsFormDialog({
                 <Input
                   id={field.id}
                   type={field.type}
-                  placeholder={field.placeholder}
+                  placeholder={
+                    mode === "edit"
+                      ? "Leave blank to keep existing"
+                      : field.placeholder
+                  }
                   onChange={(e) =>
                     updateConfig(field.configKey, e.target.value)
                   }
                   value={formData.config[field.configKey] || ""}
-                  required
+                  required={mode === "create"}
                 />
                 {field.helpText && (
                   <p className="text-muted-foreground text-xs">

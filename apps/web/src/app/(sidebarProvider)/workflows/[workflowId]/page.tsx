@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { WorkflowHeader } from "@/components/workflow/workflow-header";
 import { WorkflowSidebarPanel } from "@/components/workflow/workflow-sidebar-panel";
-import type { WorkflowEdge, WorkflowNode } from "@/store/workflow-store";
+import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow-types";
 import { WorkflowWrapper } from "@/components/workflow/workflow-wrapper";
 import { Provider } from "jotai";
 
@@ -55,20 +55,19 @@ export default async function WorkflowPage({
   return (
     <Provider>
       <div className="relative h-full w-full overflow-hidden flex flex-col">
-        <WorkflowHeader workflow={workflow} />
+        <WorkflowHeader
+          workflow={workflow}
+          initialNodes={nodes.map((node) => ({
+            ...node,
+            selected: false,
+            status: "idle",
+          }))}
+          initialEdges={edges}
+          showExecutionTab={tab === "executions"}
+        />
 
         <div className="relative w-full h-full">
-          <WorkflowWrapper
-            initialNodes={nodes.map((node) => ({
-              ...node,
-              selected: false,
-              status: "idle",
-            }))}
-            initialEdges={edges}
-            workflowId={workflowId}
-            projectId={workflow.project.id}
-            showExecutionTab={tab === "executions"}
-          />
+          <WorkflowWrapper />
 
           <WorkflowSidebarPanel defaultPanelWidth={sidebarWidth} />
         </div>

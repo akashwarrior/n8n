@@ -2,7 +2,7 @@
 
 import { toast } from "sonner";
 import { useAtomValue } from "jotai";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -47,11 +47,17 @@ export function CredentialsManager({
     useState<Credentials | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const loadCredentials = async () => {
+  const loadCredentials = useCallback(async () => {
+    if (!projectId) {
+      setCredentials([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       const data = await api.credential.getAll({
-        projectId: projectId as string,
+        projectId,
       });
       setCredentials(data);
     } catch (error) {
@@ -60,11 +66,11 @@ export function CredentialsManager({
     } finally {
       setLoading(false);
     }
-  };
+  }, [projectId]);
 
   useEffect(() => {
     loadCredentials();
-  }, []);
+  }, [loadCredentials]);
 
   const handleDelete = async (id: string | null) => {
     if (!id) {

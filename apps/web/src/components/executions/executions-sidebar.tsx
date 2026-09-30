@@ -1,3 +1,5 @@
+"use client";
+
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -11,11 +13,13 @@ import {
   selectedExecutionAtom,
   sidebarOpenAtom,
   type ExecutionWithNodes,
+  autoRefreshAtom,
+} from "@/store/execution-store";
+import {
   formatDuration,
   getStatusConfig,
   isActiveStatus,
-  autoRefreshAtom,
-} from "@/store/execution-store";
+} from "@/lib/execution-ui";
 
 interface ExecutionsSidebarProps {
   isLoading?: boolean;

@@ -11,14 +11,16 @@ import { useAtom } from "jotai";
 import { mutate } from "swr";
 import { unstable_serialize } from "swr/infinite";
 import { keyBuilder } from "@/lib/pagination";
-import { Copy, Loader2, PanelLeft, PanelLeftClose, Trash2 } from "lucide-react";
+import { Loader2, PanelLeft, PanelLeftClose, Trash2 } from "lucide-react";
 import {
   selectedExecutionAtom,
+  sidebarOpenAtom,
+} from "@/store/execution-store";
+import {
   formatDuration,
   getStatusConfig,
   isActiveStatus,
-  sidebarOpenAtom,
-} from "@/store/execution-store";
+} from "@/lib/execution-ui";
 import {
   Dialog,
   DialogContent,
@@ -47,10 +49,9 @@ export function ExecutionHeader() {
       success: () => {
         mutate(
           unstable_serialize((index) =>
-            keyBuilder(
-              index,
-              `/api/workflows/${execution.workflowId}/executions`,
-            ),
+            keyBuilder(index, `/api/executions`, undefined, {
+              workflowId: execution.workflowId,
+            }),
           ),
           false,
         );
@@ -95,9 +96,6 @@ export function ExecutionHeader() {
       </div>
 
       <div className="flex items-center gap-1">
-        <Button size="icon-sm" variant="outline" title="Copy to editor">
-          <Copy className="size-3.5" />
-        </Button>
         <Button
           size="icon-sm"
           variant="ghost"

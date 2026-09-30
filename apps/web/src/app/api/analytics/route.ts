@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@n8n/db";
+import { isActiveStatus } from "@/lib/execution-ui";
+import {
+  getRequestUserId,
+  unauthorizedResponse,
+} from "@/lib/api-utils";
 
 interface DailyStats {
   date: string;
@@ -17,7 +22,11 @@ interface WorkflowStats {
 
 export async function GET(req: Request) {
   try {
-    const userId = req.headers.get("x-user-id") as string;
+    const userId = getRequestUserId(req);
+
+    if (!userId) {
+      return unauthorizedResponse();
+    }
 
     const projects = await prisma.projects.findMany({
       where: { userId },
@@ -48,9 +57,8 @@ export async function GET(req: Request) {
       (e) => e.status === "SUCCESS",
     ).length;
     const errorCount = executions.filter((e) => e.status === "ERROR").length;
-    const pendingCount = executions.filter(
-      (e) => e.status === "PENDING" || e.status === "RUNNING",
-    ).length;
+    const pendingCount = executions.filter((e) => isActiveStatus(e.status))
+      .length;
     const cancelledCount = executions.filter(
       (e) => e.status === "CANCELLED",
     ).length;

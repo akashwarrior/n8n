@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { usePaginatedList } from "@/hooks/use-paginated-list";
@@ -16,7 +16,9 @@ import {
   executionsAtom,
   sidebarOpenAtom,
   selectedExecutionAtom,
+  autoRefreshAtom,
 } from "@/store/execution-store";
+import { isActiveStatus } from "@/lib/execution-ui";
 
 export function Executions() {
   const { workflowId } = useParams<{ workflowId: string }>();
@@ -24,8 +26,10 @@ export function Executions() {
     items,
     validating: isLoading,
     loadMore,
+    mutate,
   } = usePaginatedList<ExecutionWithNodes>({
-    endpoint: `/api/workflows/${workflowId}/executions`,
+    endpoint: `/api/executions`,
+    params: { workflowId },
   });
 
   const setExecutions = useSetAtom(executionsAtom);
@@ -33,15 +37,38 @@ export function Executions() {
     selectedExecutionAtom,
   );
   const [isSidebarOpen, setIsSidebarOpen] = useAtom(sidebarOpenAtom);
+  const autoRefresh = useAtomValue(autoRefreshAtom);
 
   useEffect(() => {
-    const flatItems = items.flat();
-    setExecutions(flatItems);
+    setExecutions(items);
 
-    if (flatItems.length && !selectedExecution) {
-      setSelectedExecution(flatItems[0]);
+    if (!items.length) {
+      setSelectedExecution(null);
+      return;
     }
-  }, [items, setExecutions, setSelectedExecution]);
+
+    if (
+      !selectedExecution ||
+      !items.some((execution) => execution.id === selectedExecution.id)
+    ) {
+      setSelectedExecution(items[0]);
+    }
+  }, [items, selectedExecution, setExecutions, setSelectedExecution]);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+
+    const hasActive = items.some((execution) =>
+      isActiveStatus(execution.status),
+    );
+    if (!hasActive) return;
+
+    const interval = setInterval(() => {
+      mutate();
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [autoRefresh, items, mutate]);
 
   const toggleSidebar = () => setIsSidebarOpen((prev) => !prev);
 

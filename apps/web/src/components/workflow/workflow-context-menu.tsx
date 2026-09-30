@@ -10,8 +10,8 @@ import {
   addNodeAtom,
   deleteNodeAtom,
   showWorkflowPanelAtom,
-  type WorkflowNode,
 } from "@/store/workflow-store";
+import type { WorkflowNode } from "@/lib/workflow-types";
 
 export type ContextMenuType = "node" | "pane" | null;
 
@@ -58,7 +58,7 @@ export function WorkflowContextMenu({
           label: "",
           description: "",
           config: {},
-          status: "idle",
+          status: "IDLE",
         },
         selected: true,
       };

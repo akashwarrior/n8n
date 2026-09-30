@@ -1,49 +1,56 @@
-import { credentialsUpdateSchema, parseBody } from "@/lib/pagination";
-import { prisma } from "@n8n/db";
+import { credentialsUpdateSchema, parseBody } from "@/lib/validation";
+import { prisma, type Prisma } from "@n8n/db";
 import { NextResponse } from "next/server";
+import {
+  notFoundResponse,
+  safeCredentialSelect,
+  withRoute,
+} from "@/lib/api-utils";
 
 type CredentialsIdParams = { params: Promise<{ credentialsId: string }> };
 
-export async function GET(req: Request, { params }: CredentialsIdParams) {
-  try {
-    const { credentialsId } = await params;
-    const userId = req.headers.get("x-user-id") as string;
+function getConfigObject(config: Prisma.JsonValue): Record<string, unknown> {
+  if (typeof config !== "object" || config === null || Array.isArray(config)) {
+    return {};
+  }
 
-    const credentials = await prisma.credentials.findUnique({
+  return config as Record<string, unknown>;
+}
+
+export async function PUT(req: Request, { params }: CredentialsIdParams) {
+  const parsed = await parseBody(req, credentialsUpdateSchema);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error }, { status: 400 });
+  }
+
+  return withRoute(req, "credential", "update", async (userId) => {
+    const { credentialsId } = await params;
+    const { config, ...data } = parsed.data;
+
+    const existingCredentials = await prisma.credentials.findUnique({
       where: {
         id: credentialsId,
         project: {
           userId,
         },
       },
+      select: {
+        config: true,
+      },
     });
 
-    if (!credentials) {
-      return NextResponse.json(
-        { error: "Credentials not found" },
-        { status: 404 },
-      );
+    if (!existingCredentials) {
+      return notFoundResponse("Credentials");
     }
 
-    return NextResponse.json(credentials);
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to get credentials" },
-      { status: 500 },
-    );
-  }
-}
+    const nextData: Prisma.CredentialsUpdateInput = { ...data };
 
-export async function PUT(req: Request, { params }: CredentialsIdParams) {
-  try {
-    const { credentialsId } = await params;
-    const parsed = await parseBody(req, credentialsUpdateSchema);
-
-    if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error }, { status: 400 });
+    if (config && Object.keys(config).length > 0) {
+      nextData.config = {
+        ...getConfigObject(existingCredentials.config),
+        ...config,
+      } as Prisma.InputJsonValue;
     }
-
-    const userId = req.headers.get("x-user-id") as string;
 
     const credentials = await prisma.credentials.update({
       where: {
@@ -52,22 +59,17 @@ export async function PUT(req: Request, { params }: CredentialsIdParams) {
           userId,
         },
       },
-      data: { ...parsed.data, config: parsed.data.config as any },
+      data: nextData,
+      select: safeCredentialSelect,
     });
 
     return NextResponse.json(credentials);
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to update credentials" },
-      { status: 500 },
-    );
-  }
+  });
 }
 
 export async function DELETE(req: Request, { params }: CredentialsIdParams) {
-  try {
+  return withRoute(req, "credential", "delete", async (userId) => {
     const { credentialsId } = await params;
-    const userId = req.headers.get("x-user-id") as string;
 
     await prisma.credentials.delete({
       where: {
@@ -79,10 +81,5 @@ export async function DELETE(req: Request, { params }: CredentialsIdParams) {
     });
 
     return NextResponse.json({ message: "Credentials deleted successfully" });
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to delete credentials" },
-      { status: 500 },
-    );
-  }
+  });
 }

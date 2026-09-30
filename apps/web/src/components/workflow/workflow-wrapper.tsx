@@ -1,39 +1,18 @@
 "use client";
 
-import { useHydrateAtoms } from "jotai/utils";
-import type { WorkflowEdge, WorkflowNode } from "@/store/workflow-store";
 import { useAtomValue } from "jotai";
 import { WorkflowCanvas } from "./workflow-canvas";
 import { TransitionPanel } from "../ui/transition-panel";
 import useMeasure from "react-use-measure";
 import { ReactFlowProvider } from "@xyflow/react";
 import { Executions } from "../executions";
-import {
-  edgesAtom,
-  nodesAtom,
-  projectIdAtom,
-  showExecutionTabAtom,
-  workflowIdAtom,
-} from "@/store/workflow-store";
+import { showExecutionTabAtom } from "@/store/workflow-store";
 
-type WorkflowWrapperProp = {
-  initialNodes: WorkflowNode[];
-  initialEdges: WorkflowEdge[];
-  projectId: string;
-  workflowId: string;
-  showExecutionTab: boolean;
-};
-
-export function WorkflowWrapper(props: WorkflowWrapperProp) {
-  useHydrateAtoms([
-    [nodesAtom, props.initialNodes],
-    [edgesAtom, props.initialEdges],
-    [projectIdAtom, props.projectId],
-    [workflowIdAtom, props.workflowId],
-    [showExecutionTabAtom, props.showExecutionTab],
-  ] as const);
+export function WorkflowWrapper() {
   const showExecutionTab = useAtomValue(showExecutionTabAtom);
-  const [ref, bounds] = useMeasure();
+  const [executionsRef, executionsBounds] = useMeasure();
+  const [canvasRef, canvasBounds] = useMeasure();
+  const height = Math.max(executionsBounds.height, canvasBounds.height);
 
   return (
     <TransitionPanel
@@ -42,14 +21,14 @@ export function WorkflowWrapper(props: WorkflowWrapperProp) {
         enter: (direction) => ({
           x: direction > 0 ? 364 : -364,
           opacity: 0,
-          height: bounds.height > 0 ? bounds.height : "auto",
+          height: height > 0 ? height : "auto",
           position: "initial",
         }),
         center: {
           zIndex: 1,
           x: 0,
           opacity: 1,
-          height: bounds.height > 0 ? bounds.height : "auto",
+          height: height > 0 ? height : "auto",
         },
         exit: (direction) => ({
           zIndex: 0,
@@ -67,11 +46,11 @@ export function WorkflowWrapper(props: WorkflowWrapperProp) {
       custom={showExecutionTab ? 1 : -1}
       className="h-full w-full overflow-hidden relative bg-background"
     >
-      <div ref={ref} className="relative min-h-full min-w-full bg-background">
+      <div ref={executionsRef} className="relative min-h-full min-w-full bg-background">
         <Executions />
       </div>
 
-      <div ref={ref} className="relative min-h-full min-w-full bg-background">
+      <div ref={canvasRef} className="relative min-h-full min-w-full bg-background">
         <ReactFlowProvider>
           <WorkflowCanvas />
         </ReactFlowProvider>

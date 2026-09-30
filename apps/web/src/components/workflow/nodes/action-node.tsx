@@ -6,14 +6,14 @@ import { PROVIDERS } from "@n8n/actions";
 import { ActionIcon } from "@/components/ui/action-icon";
 import { ProviderType } from "@n8n/actions/types";
 import { cn } from "@/lib/utils";
-import { type WorkflowNodeData } from "@/store/workflow-store";
+import type { WorkflowNodeData } from "@/lib/workflow-types";
 import { Check, EyeOff, PlusIcon, XCircle } from "lucide-react";
 import type { ExecutionStatus } from "@n8n/db";
 import {
   Node,
   NodeDescription,
   NodeTitle,
-} from "@/components/ai-elements/node";
+} from "@/components/flow/node";
 
 const StatusBadge = ({ status }: { status?: ExecutionStatus }) => {
   if (
@@ -95,6 +95,7 @@ export const ActionNode = memo(({ data, selected }: ActionNodeProps) => {
     (provider) => provider.type === data.provider,
   );
   const action = provider?.actions.find((action) => action.id === actionId);
+  const isTrigger = data.provider === "triggers";
 
   const displayDescription = data.description || action?.description;
 
@@ -105,7 +106,7 @@ export const ActionNode = memo(({ data, selected }: ActionNodeProps) => {
         selected && "border-primary ring-2 ring-primary/20",
         isDisabled && "opacity-60",
       )}
-      handles={{ target: true, source: true }}
+      handles={{ target: !isTrigger, source: true }}
       status={status}
     >
       {isDisabled && (

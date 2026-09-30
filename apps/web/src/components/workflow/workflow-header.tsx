@@ -4,11 +4,13 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useHydrateAtoms } from "jotai/utils";
 import { api, Workflows } from "@/lib/api-client";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { EllipsisVerticalIcon, Loader2, Save, Trash2Icon } from "lucide-react";
+import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow-types";
 
 import {
   Dialog,
@@ -31,15 +33,34 @@ import {
   hasUnsavedChangesAtom,
   showExecutionTabAtom,
   autosaveAtom,
+  edgesAtom,
+  nodesAtom,
+  projectIdAtom,
+  workflowIdAtom,
 } from "@/store/workflow-store";
 
 type WorkflowHeaderProps = {
   workflow: Pick<Workflows, "name" | "isActive" | "id"> & {
     project: { name: string; id: string };
   };
+  initialNodes: WorkflowNode[];
+  initialEdges: WorkflowEdge[];
+  showExecutionTab: boolean;
 };
 
-export const WorkflowHeader = ({ workflow }: WorkflowHeaderProps) => {
+export const WorkflowHeader = ({
+  workflow,
+  initialNodes,
+  initialEdges,
+  showExecutionTab: defaultShowExecutionTab,
+}: WorkflowHeaderProps) => {
+  useHydrateAtoms([
+    [nodesAtom, initialNodes],
+    [edgesAtom, initialEdges],
+    [projectIdAtom, workflow.project.id],
+    [workflowIdAtom, workflow.id],
+    [showExecutionTabAtom, defaultShowExecutionTab],
+  ] as const);
   const router = useRouter();
 
   const [workflowName, setWorkflowName] = useState(workflow.name);
@@ -96,7 +117,7 @@ export const WorkflowHeader = ({ workflow }: WorkflowHeaderProps) => {
       <header className="flex items-center justify-between bg-sidebar border-b relative py-4 px-6">
         <div className="flex items-center gap-2 text-sm">
           <Link href={`/projects/${workflow.project.id}`}>
-            <p>{workflow.project.name}</p>
+            <p className="truncate">{workflow.project.name}</p>
           </Link>
           {" / "}
           <Input

@@ -1,14 +1,14 @@
 "use client";
 
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
-import { Canvas } from "@/components/ai-elements/canvas";
-import { Connection } from "@/components/ai-elements/connection";
-import { Controls } from "@/components/ai-elements/controls";
+import { Canvas } from "@/components/flow/canvas";
+import { Connection } from "@/components/flow/connection";
+import { Controls } from "@/components/flow/controls";
 import { WorkflowToolbar } from "@/components/workflow/workflow-toolbar";
 import { nanoid } from "nanoid";
-import { Edge } from "../ai-elements/edge";
-import { AIPrompt } from "../ai-elements/prompt";
+import { Edge } from "../flow/edge";
+import { AIPrompt } from "../flow/prompt";
 import { ActionNode } from "./nodes/action-node";
 import {
   type ContextMenuState,
@@ -24,36 +24,28 @@ import {
   type Edge as XYFlowEdge,
 } from "@xyflow/react";
 import {
-  addNodeAtom,
-  autosaveAtom,
+  addEdgeAtom,
+  addNodeWithEdgeAtom,
   edgesAtom,
-  hasUnsavedChangesAtom,
   nodesAtom,
   onEdgesChangeAtom,
   onNodesChangeAtom,
   showWorkflowPanelAtom,
-  type WorkflowNode,
 } from "@/store/workflow-store";
+import type { WorkflowNode } from "@/lib/workflow-types";
+import { FIT_VIEW_OPTIONS } from "@/lib/workflow-constants";
 
 const nodeTypes = { action: ActionNode } as const;
 const edgeTypes = { edge: Edge } as const;
 
-const fitViewOptions = {
-  maxZoom: 1,
-  minZoom: 0.5,
-  padding: 0.2,
-  duration: 0,
-} as const;
-
 export function WorkflowCanvas() {
   const nodes = useAtomValue(nodesAtom);
-  const [edges, setEdges] = useAtom(edgesAtom);
+  const edges = useAtomValue(edgesAtom);
   const onNodesChange = useSetAtom(onNodesChangeAtom);
   const onEdgesChange = useSetAtom(onEdgesChangeAtom);
-  const addNode = useSetAtom(addNodeAtom);
-  const setHasUnsavedChanges = useSetAtom(hasUnsavedChangesAtom);
+  const addEdge = useSetAtom(addEdgeAtom);
+  const addNodeWithEdge = useSetAtom(addNodeWithEdgeAtom);
   const setShowWorkflowPanel = useSetAtom(showWorkflowPanelAtom);
-  const triggerAutosave = useSetAtom(autosaveAtom);
   const { screenToFlowPosition } = useReactFlow();
 
   const [contextMenuState, setContextMenuState] =
@@ -67,23 +59,18 @@ export function WorkflowCanvas() {
   const closeContextMenu = () => setContextMenuState(null);
 
   const isValidConnection = (connection: XYFlowConnection | XYFlowEdge) => {
-    // Prevent self-connections
     if (connection.source === connection.target) {
       return false;
     }
-
     return true;
   };
 
   const onConnect: OnConnect = (connection: XYFlowConnection) => {
-    const newEdge = {
+    addEdge({
       id: nanoid(),
       ...connection,
       type: "default",
-    };
-    setEdges([...edges, newEdge]);
-    setHasUnsavedChanges(true);
-    triggerAutosave({ immediate: true });
+    });
   };
 
   const onConnectEnd = (
@@ -118,11 +105,8 @@ export function WorkflowCanvas() {
       type: "edge",
     };
 
-    addNode(newNode);
-    setEdges([...edges, newEdge]);
-    setHasUnsavedChanges(true);
+    addNodeWithEdge({ node: newNode, edge: newEdge });
     setShowWorkflowPanel(true);
-    triggerAutosave({ immediate: true });
   };
 
   const onPaneClick = () => {
@@ -155,11 +139,11 @@ export function WorkflowCanvas() {
         onEdgeContextMenu={(e) => e.preventDefault()}
         onPaneClick={onPaneClick}
         onPaneContextMenu={onPaneContextMenu}
-        fitViewOptions={fitViewOptions}
+        fitViewOptions={FIT_VIEW_OPTIONS}
         fitView={true}
       >
         <Controls
-          fitViewOptions={fitViewOptions}
+          fitViewOptions={FIT_VIEW_OPTIONS}
           orientation="horizontal"
           showInteractive={true}
           showFitView={true}

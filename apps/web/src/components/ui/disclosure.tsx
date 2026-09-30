@@ -17,6 +17,15 @@ export type DisclosureContextType = {
   variants?: { expanded: Variant; collapsed: Variant };
 };
 
+type DisclosureTriggerChildProps = {
+  className?: string;
+  onClick?: React.MouseEventHandler;
+  onKeyDown?: React.KeyboardEventHandler;
+  role?: React.AriaRole;
+  "aria-expanded"?: boolean;
+  tabIndex?: number;
+};
+
 const DisclosureContext = createContext<DisclosureContextType | undefined>(
   undefined,
 );
@@ -114,25 +123,32 @@ export function DisclosureTrigger({
   return (
     <>
       {React.Children.map(children, (child) => {
-        return React.isValidElement(child)
-          ? React.cloneElement(child, {
-              onClick: toggle,
+        if (!React.isValidElement<DisclosureTriggerChildProps>(child)) {
+          return child;
+        }
+
+        const childProps = child.props;
+
+        return React.cloneElement(child, {
+              onClick: (event: React.MouseEvent) => {
+                childProps.onClick?.(event);
+                toggle();
+              },
               role: "button",
               "aria-expanded": open,
               tabIndex: 0,
-              onKeyDown: (e: { key: string; preventDefault: () => void }) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
+              onKeyDown: (event: React.KeyboardEvent) => {
+                childProps.onKeyDown?.(event);
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
                   toggle();
                 }
               },
               className: cn(
                 className,
-                (child as React.ReactElement).props.className,
+                childProps.className,
               ),
-              ...(child as React.ReactElement).props,
             })
-          : child;
       })}
     </>
   );
@@ -183,9 +199,11 @@ export function DisclosureContent({
   );
 }
 
-export default {
+const DisclosureComponents = {
   Disclosure,
   DisclosureProvider,
   DisclosureTrigger,
   DisclosureContent,
 };
+
+export default DisclosureComponents;

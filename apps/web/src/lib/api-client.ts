@@ -1,14 +1,18 @@
-import type { Projects, Workflows as PrismaWorkflows, Prisma } from "@n8n/db";
+import type {
+  Projects,
+  WorkflowExecutions,
+  Workflows as PrismaWorkflows,
+  Prisma,
+} from "@n8n/db";
 import type { ProviderType } from "@n8n/actions/types";
-import { WorkflowEdge, WorkflowNode } from "@/store/workflow-store";
+import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow-types";
 
 class ApiError extends Error {
   public status: number;
 
   constructor(status: number, message: string) {
-    super();
+    super(message);
     this.status = status;
-    this.message = message;
   }
 }
 
@@ -16,14 +20,20 @@ async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
   const response = await fetch(endpoint, {
     ...options,
     headers: {
-      "Content-Type": "application/json",
+      ...(options?.body && { "Content-Type": "application/json" }),
       ...options?.headers,
     },
   });
 
   if (!response.ok) {
-    const error = await response.json().catch(() => {});
-    throw new ApiError(response.status, error.error || "Request failed");
+    const error = (await response.json().catch(() => null)) as {
+      error?: string;
+      message?: string;
+    } | null;
+    throw new ApiError(
+      response.status,
+      error?.error || error?.message || "Request failed",
+    );
   }
 
   return await response.json();
@@ -43,21 +53,17 @@ interface WorkflowCreateType extends Omit<
   edges: WorkflowEdge[];
 }
 
-type workflowIdInput = { id: string };
 export type WorkflowUpdateInput = Partial<Workflows> & { id: string };
 export type WorkflowCreateInput = WorkflowCreateType & { projectId: string };
 
 const workflow = {
-  get: (data: workflowIdInput) =>
-    apiCall<Workflows>(`/api/workflows/${data.id}`),
-
   update: (data: WorkflowUpdateInput) =>
     apiCall<Workflows>(`/api/workflows/${data.id}`, {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
 
-  delete: (data: workflowIdInput) =>
+  delete: (data: { id: string }) =>
     apiCall<Workflows>(`/api/workflows/${data.id}`, {
       method: "DELETE",
     }),
@@ -89,17 +95,23 @@ const project = {
     }),
 };
 
-export interface Credentials extends Prisma.CredentialsModel {
+export interface Credentials
+  extends Omit<Prisma.CredentialsModel, "config" | "type"> {
   type: ProviderType;
-  config: Record<string, string>;
+  config?: Record<string, string>;
 }
 
 export type credentialsCreateInput = Omit<
   Credentials,
-  "id" | "createdAt" | "updatedAt"
->;
-export type credentialsUpdateInput = Partial<Credentials> & {
+  "id" | "createdAt" | "updatedAt" | "config"
+> & {
+  config: Record<string, string>;
+};
+export type credentialsUpdateInput = Partial<
+  Omit<Credentials, "config">
+> & {
   id: string;
+  config?: Record<string, string>;
 };
 
 const credential = {
@@ -118,31 +130,33 @@ const credential = {
       method: "DELETE",
     }),
 
-  getAll: (data: { projectId: string; type?: ProviderType }) =>
-    apiCall<Credentials[]>(
-      `/api/credentials?projectId=${data.projectId}` +
-        (data.type ? `&type=${data.type}` : ""),
-      {
-        method: "GET",
-      },
-    ),
+  getAll: (data: { projectId: string; type?: ProviderType }) => {
+    const searchParams = new URLSearchParams({ projectId: data.projectId });
+    if (data.type) {
+      searchParams.set("type", data.type);
+    }
+
+    return apiCall<Credentials[]>(`/api/credentials?${searchParams}`, {
+      method: "GET",
+    });
+  },
 };
 
 type executionInput = {
   workflowId: string;
   projectId: string;
-  nodes: WorkflowNode[];
+  triggerNodeId: string;
 };
 
 const execution = {
   execute: (data: executionInput) =>
-    apiCall<Workflows>(`/api/workflows/${data.workflowId}/executions`, {
+    apiCall<WorkflowExecutions>(`/api/executions`, {
       method: "POST",
       body: JSON.stringify(data),
     }),
 
   delete: (data: { executionId: number }) =>
-    apiCall<Workflows>(`/api/executions/${data.executionId}`, {
+    apiCall<WorkflowExecutions>(`/api/executions/${data.executionId}`, {
       method: "DELETE",
     }),
 };

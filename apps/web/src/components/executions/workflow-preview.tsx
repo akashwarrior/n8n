@@ -2,11 +2,12 @@
 
 import { useMemo } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
-import { Canvas } from "@/components/ai-elements/canvas";
-import { Controls } from "@/components/ai-elements/controls";
+import { Canvas } from "@/components/flow/canvas";
+import { Controls } from "@/components/flow/controls";
 import { ActionNode } from "@/components/workflow/nodes/action-node";
-import { Edge } from "@/components/ai-elements/edge";
-import type { WorkflowEdge } from "@/store/workflow-store";
+import { Edge } from "@/components/flow/edge";
+import type { WorkflowEdge } from "@/lib/workflow-types";
+import { FIT_VIEW_OPTIONS } from "@/lib/workflow-constants";
 import { useAtomValue, useSetAtom } from "jotai";
 import {
   selectedExecutionAtom,
@@ -16,7 +17,6 @@ import {
 
 const NODE_TYPES = { action: ActionNode } as const;
 const EDGE_TYPES = { edge: Edge } as const;
-const FIT_VIEW_OPTIONS = { maxZoom: 1, minZoom: 0.5, padding: 0.3 } as const;
 
 export function WorkflowPreview() {
   const selectNodeById = useSetAtom(selectNodeByIdAtom);
