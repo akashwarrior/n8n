@@ -16,10 +16,11 @@ import {
 import {
   AreaChartComponent,
   PieChartComponent,
-  STATUS_COLORS,
   type ChartFilter,
 } from "@/components/ui/chart";
+import { STATUS_COLORS } from "@/lib/execution-ui";
 import { TrendingUp, PieChart, Trophy, BarChart3 } from "lucide-react";
+import { ViewTransition } from "react";
 
 interface AnalyticsData {
   stats: {
@@ -107,73 +108,77 @@ export default function AnalyticsPage() {
 
       <SectionCards activeStat={activeStat ?? undefined} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-blue-500/10">
-                <TrendingUp className="size-4 text-blue-500" />
-              </div>
-              <div>
-                <CardTitle className="text-base">{chartTitle}</CardTitle>
-                <CardDescription className="text-xs">
-                  Last 30 days
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-[280px] w-full rounded-lg" />
-            ) : hasChartData ? (
-              <AreaChartComponent
-                data={data!.dailyData}
-                className="h-[280px]"
-                filter={chartFilter}
-              />
-            ) : (
-              <div className="flex h-[280px] flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-muted-foreground">
-                <BarChart3 className="size-10 opacity-50" />
-                <div className="text-center">
-                  <p className="text-sm font-medium">No execution data yet</p>
-                  <p className="text-xs">Run some workflows to see trends</p>
+      <ViewTransition name="section-project">
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-blue-500/10">
+                  <TrendingUp className="size-4 text-blue-500" />
+                </div>
+                <div>
+                  <CardTitle className="text-base">{chartTitle}</CardTitle>
+                  <CardDescription className="text-xs">
+                    Last 30 days
+                  </CardDescription>
                 </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <Skeleton className="h-[280px] w-full rounded-lg" />
+              ) : hasChartData ? (
+                <AreaChartComponent
+                  data={data!.dailyData}
+                  className="h-[280px]"
+                  filter={chartFilter}
+                />
+              ) : (
+                <div className="flex h-[280px] flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-muted-foreground">
+                  <BarChart3 className="size-10 opacity-50" />
+                  <div className="text-center">
+                    <p className="text-sm font-medium">No execution data yet</p>
+                    <p className="text-xs">Run some workflows to see trends</p>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-purple-500/10">
-                <PieChart className="size-4 text-purple-500" />
-              </div>
-              <div>
-                <CardTitle className="text-base">Status Distribution</CardTitle>
-                <CardDescription className="text-xs">
-                  All executions
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-[280px] w-full rounded-lg" />
-            ) : pieData.length > 0 ? (
-              <PieChartComponent data={pieData} className="h-[280px]" />
-            ) : (
-              <div className="flex h-[280px] flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-muted-foreground">
-                <PieChart className="size-10 opacity-50" />
-                <div className="text-center">
-                  <p className="text-sm font-medium">No executions yet</p>
-                  <p className="text-xs">Start running workflows</p>
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-lg bg-purple-500/10">
+                  <PieChart className="size-4 text-purple-500" />
+                </div>
+                <div>
+                  <CardTitle className="text-base">
+                    Status Distribution
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    All executions
+                  </CardDescription>
                 </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <Skeleton className="h-[280px] w-full rounded-lg" />
+              ) : pieData.length > 0 ? (
+                <PieChartComponent data={pieData} className="h-[280px]" />
+              ) : (
+                <div className="flex h-[280px] flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed text-muted-foreground">
+                  <PieChart className="size-10 opacity-50" />
+                  <div className="text-center">
+                    <p className="text-sm font-medium">No executions yet</p>
+                    <p className="text-xs">Start running workflows</p>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </ViewTransition>
 
       <Card>
         <CardHeader className="pb-4">

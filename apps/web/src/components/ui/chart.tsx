@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { STATUS_COLORS } from "@/lib/execution-ui";
 import {
   AreaChart as RechartsAreaChart,
   Area,
@@ -15,14 +16,6 @@ import {
   Legend,
 } from "recharts";
 
-const STATUS_COLORS = {
-  SUCCESS: "#10b981",
-  ERROR: "#ef4444",
-  PENDING: "#f59e0b",
-  RUNNING: "#3b82f6",
-  CANCELLED: "#6b7280",
-} as const;
-
 interface ChartContainerProps {
   children: React.ReactNode;
   className?: string;
@@ -30,7 +23,12 @@ interface ChartContainerProps {
 
 function ChartContainer({ children, className }: ChartContainerProps) {
   return (
-    <div className={cn("h-[300px] w-full", className)}>
+    <div
+      className={cn(
+        "h-[300px] w-full outline-none! **:outline-none",
+        className,
+      )}
+    >
       <ResponsiveContainer width="100%" height="100%">
         {children as React.ReactElement}
       </ResponsiveContainer>
@@ -46,15 +44,42 @@ interface AreaChartProps {
   filter?: ChartFilter;
 }
 
+const AREA_CONFIG = [
+  {
+    key: "success" as const,
+    label: "Successful",
+    gradientId: "successGradient",
+    color: STATUS_COLORS.SUCCESS,
+    visible: (f: ChartFilter) => f === "all" || f === "success",
+  },
+  {
+    key: "error" as const,
+    label: "Failed",
+    gradientId: "errorGradient",
+    color: STATUS_COLORS.ERROR,
+    visible: (f: ChartFilter) => f === "all" || f === "error",
+  },
+  {
+    key: "other" as const,
+    label: "Other",
+    gradientId: "otherGradient",
+    color: STATUS_COLORS.PENDING,
+    visible: (f: ChartFilter) => f === "other",
+  },
+] as const;
+
+const TOOLTIP_STYLE = {
+  backgroundColor: "var(--card)",
+  border: "1px solid var(--border)",
+  borderRadius: "8px",
+  fontSize: "12px",
+} as const;
+
 function AreaChartComponent({
   data,
   className,
   filter = "all",
 }: AreaChartProps) {
-  const showSuccess = filter === "all" || filter === "success";
-  const showError = filter === "all" || filter === "error";
-  const showOther = filter === "other";
-
   return (
     <ChartContainer className={className}>
       <RechartsAreaChart
@@ -62,18 +87,12 @@ function AreaChartComponent({
         margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
       >
         <defs>
-          <linearGradient id="successGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-          </linearGradient>
-          <linearGradient id="errorGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-          </linearGradient>
-          <linearGradient id="otherGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
-          </linearGradient>
+          {AREA_CONFIG.map(({ gradientId, color }) => (
+            <linearGradient key={gradientId} id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={color} stopOpacity={0.3} />
+              <stop offset="95%" stopColor={color} stopOpacity={0} />
+            </linearGradient>
+          ))}
         </defs>
         <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
         <XAxis
@@ -84,23 +103,18 @@ function AreaChartComponent({
               day: "numeric",
             })
           }
-          tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
+          tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
           tickLine={false}
           axisLine={false}
         />
         <YAxis
-          tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }}
+          tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
           tickLine={false}
           axisLine={false}
           allowDecimals={false}
         />
         <Tooltip
-          contentStyle={{
-            backgroundColor: "hsl(var(--card))",
-            border: "1px solid hsl(var(--border))",
-            borderRadius: "8px",
-            fontSize: "12px",
-          }}
+          contentStyle={TOOLTIP_STYLE}
           labelFormatter={(v) =>
             new Date(v).toLocaleDateString("en", {
               weekday: "short",
@@ -109,35 +123,18 @@ function AreaChartComponent({
             })
           }
         />
-        {showSuccess && (
-          <Area
-            type="monotone"
-            dataKey="success"
-            name="Successful"
-            stroke="#10b981"
-            fill="url(#successGradient)"
-            strokeWidth={2}
-          />
-        )}
-        {showError && (
-          <Area
-            type="monotone"
-            dataKey="error"
-            name="Failed"
-            stroke="#ef4444"
-            fill="url(#errorGradient)"
-            strokeWidth={2}
-          />
-        )}
-        {showOther && (
-          <Area
-            type="monotone"
-            dataKey="other"
-            name="Other"
-            stroke="#f59e0b"
-            fill="url(#otherGradient)"
-            strokeWidth={2}
-          />
+        {AREA_CONFIG.filter(({ visible }) => visible(filter)).map(
+          ({ key, label, gradientId, color }) => (
+            <Area
+              key={key}
+              type="monotone"
+              dataKey={key}
+              name={label}
+              stroke={color}
+              fill={`url(#${gradientId})`}
+              strokeWidth={2}
+            />
+          ),
         )}
       </RechartsAreaChart>
     </ChartContainer>
@@ -177,26 +174,15 @@ function PieChartComponent({ data, className, activeIndex }: PieChartProps) {
           ))}
         </Pie>
         <Tooltip
-          contentStyle={{
-            backgroundColor: "hsl(var(--card))",
-            border: "1px solid hsl(var(--border))",
-            borderRadius: "8px",
-            fontSize: "12px",
+          contentStyle={TOOLTIP_STYLE}
+          itemStyle={{
+            color: "var(--foreground)",
           }}
         />
         <Legend
           verticalAlign="bottom"
-          formatter={(value, entry, index) => (
-            <span
-              className={cn(
-                "text-xs",
-                activeIndex !== undefined && activeIndex !== index
-                  ? "text-muted-foreground"
-                  : "text-foreground font-medium",
-              )}
-            >
-              {value}
-            </span>
+          formatter={(value) => (
+            <span className="text-xs text-foreground">{value}</span>
           )}
         />
       </RechartsPieChart>
@@ -204,5 +190,6 @@ function PieChartComponent({ data, className, activeIndex }: PieChartProps) {
   );
 }
 
-export { AreaChartComponent, PieChartComponent, STATUS_COLORS };
+export { AreaChartComponent, PieChartComponent };
 export type { ChartFilter };
+export { STATUS_COLORS } from "@/lib/execution-ui";
