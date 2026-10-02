@@ -27,7 +27,7 @@ const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 type SidebarContextProps = {
   state: "expanded" | "collapsed";
   open: boolean;
-  setOpen: (open: boolean) => void;
+  setOpen: React.Dispatch<React.SetStateAction<boolean>>;
   toggleSidebar: () => void;
 };
 
@@ -54,13 +54,16 @@ function SidebarProvider({
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
   const [open, _setOpen] = useState(defaultOpen);
-  const setOpen = (value: boolean | ((value: boolean) => boolean)) => {
-    const openState = typeof value === "function" ? value(open) : value;
-    _setOpen(openState);
+  const setOpen = useCallback((value: React.SetStateAction<boolean>) => {
+    _setOpen((currentOpen) => {
+      const openState =
+        typeof value === "function" ? value(currentOpen) : value;
 
-    // This sets the cookie to keep the sidebar state.
-    document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
-  };
+      // This sets the cookie to keep the sidebar state.
+      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+      return openState;
+    });
+  }, []);
 
   // Helper to toggle the sidebar.
   const toggleSidebar = useCallback(() => setOpen((open) => !open), [setOpen]);

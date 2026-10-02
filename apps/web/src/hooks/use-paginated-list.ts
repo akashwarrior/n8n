@@ -1,11 +1,12 @@
 "use client";
 
 import useSWRInfinite from "swr/infinite";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   buildPaginatedParams,
   keyBuilder,
   PaginatedParams,
+  processPaginatedResult,
 } from "@/lib/pagination";
 
 type UsePaginatedListProps = {
@@ -34,35 +35,29 @@ export function usePaginatedList<T>({
       }
 
       const result = (await response.json()) as T[];
-
-      if (result.length === params.limit + 1) {
-        result.pop();
-        setHasMore(true);
-      } else {
-        setHasMore(false);
-      }
-
-      return result;
+      const { data: trimmed, hasMore: more } = processPaginatedResult(result, params.limit);
+      setHasMore(more);
+      return trimmed;
     },
     {
       revalidateOnFocus: false,
     },
   );
 
-  const loadMore = () => {
+  const loadMore = useCallback(() => {
     if (hasMore) {
       setSize((size) => size + 1);
     }
-  };
+  }, [hasMore, setSize]);
 
   useEffect(() => {
     if (data && activePage - 1 >= data.length) {
       loadMore();
     }
-  }, [activePage]);
+  }, [activePage, data, loadMore]);
 
   return {
-    items: data || [],
+    items: (data ?? []).flat(),
     validating: isLoading,
     error,
     params,

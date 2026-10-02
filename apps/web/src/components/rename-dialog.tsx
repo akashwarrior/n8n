@@ -1,4 +1,4 @@
-"use client ";
+"use client";
 
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ type RenameDialogProps = {
   title: string;
   renameState: RenameState | null;
   setIsOpen: (open: boolean) => void;
-  onRename: (data: RenameState) => Promise<any>;
+  onRename: (data: RenameState) => Promise<unknown>;
 };
 
 export function RenameDialog({

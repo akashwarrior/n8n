@@ -14,29 +14,29 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 
-type ItemCardProps = {
+type ProjectItemProps = {
   title: string;
-  status?: React.ReactNode;
   projectName: string;
   description: string[];
   icon?: React.ReactNode;
-  openProject: (e: React.MouseEvent<HTMLSpanElement>) => void;
-  onOpen: (e: React.MouseEvent<HTMLDivElement>) => void;
-  onRename: (e: React.MouseEvent<HTMLDivElement>) => void;
-  onDelete: (e: React.MouseEvent<HTMLDivElement>) => void;
+  status?: React.ReactNode;
+  onOpen: () => void;
+  onRename: () => void;
+  onDelete: () => void;
+  openProject: () => void;
 };
 
-export function ItemCard({
+export function ProjectItem({
   title,
-  status,
   projectName,
   description,
   icon,
-  openProject,
+  status,
   onOpen,
   onRename,
   onDelete,
-}: ItemCardProps) {
+  openProject,
+}: ProjectItemProps) {
   return (
     <div className="group flex items-center gap-4 p-4 rounded-lg border border-border bg-card transition-all hover:shadow-sm hover:border-primary/20">
       {icon && (
@@ -55,7 +55,10 @@ export function ItemCard({
       <div className="flex items-center gap-3 shrink-0">
         <Badge
           variant="secondary"
-          onClick={openProject}
+          onClick={(e) => {
+            e.preventDefault();
+            openProject();
+          }}
           className="hidden sm:inline-flex cursor-pointer text-xs px-2.5 py-0.5 hover:bg-background/50 ring ring-transparent hover:ring-primary/20"
         >
           {projectName}
@@ -70,16 +73,32 @@ export function ItemCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-36">
-            <DropdownMenuItem onClick={onOpen}>
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.preventDefault();
+                onOpen();
+              }}
+            >
               <IconExternalLink className="h-4 w-4" />
               Open
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onRename}>
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.preventDefault();
+                onRename();
+              }}
+            >
               <IconEdit className="h-4 w-4" />
               Rename
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onClick={onDelete}>
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={(e) => {
+                e.preventDefault();
+                onDelete();
+              }}
+            >
               <IconTrash className="h-4 w-4" />
               Delete
             </DropdownMenuItem>

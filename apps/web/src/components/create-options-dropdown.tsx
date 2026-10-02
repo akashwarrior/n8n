@@ -35,7 +35,6 @@ export function CreateOptionsDropdown({
   const { items: projects } = usePaginatedList<Projects>({
     endpoint: "/api/projects",
   });
-  const Comp = Slot;
   const router = useRouter();
   const { projectId: projectIdParam } = useParams<{ projectId: string }>();
   const setProjectId = useSetAtom(projectIdAtom);
@@ -91,13 +90,13 @@ export function CreateOptionsDropdown({
     <DropdownMenu modal={false}>
       {createWorkflow && (
         <>
-          <Comp
+          <Slot
             onClick={() =>
-              handleCreateWorkflow(projectIdParam || projects[0][0].id)
+              handleCreateWorkflow(projectIdParam || projects[0]?.id || "")
             }
           >
             {createWorkflow}
-          </Comp>
+          </Slot>
           <ButtonGroupSeparator />
         </>
       )}
@@ -109,7 +108,7 @@ export function CreateOptionsDropdown({
             <DropdownMenuSubTrigger>Create Workflow</DropdownMenuSubTrigger>
             <DropdownMenuPortal>
               <DropdownMenuSubContent>
-                {projects.flat().map((project) => (
+                {projects.map((project) => (
                   <DropdownMenuItem
                     key={project.id}
                     onClick={() => handleCreateWorkflow(project.id)}
@@ -126,7 +125,7 @@ export function CreateOptionsDropdown({
           <DropdownMenuSubTrigger>Create Credential</DropdownMenuSubTrigger>
           <DropdownMenuPortal>
             <DropdownMenuSubContent>
-              {projects.flat().map((project) => (
+              {projects.map((project) => (
                 <DropdownMenuItem
                   key={project.id}
                   onClick={() => {

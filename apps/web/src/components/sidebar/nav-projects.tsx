@@ -107,7 +107,7 @@ export function NavProjects() {
     <SidebarGroup className="overflow-hidden h-full">
       <SidebarGroupLabel>Projects</SidebarGroupLabel>
       <SidebarMenu className="overflow-y-auto overflow-x-hidden h-full group-data-[collapsible=icon]:[&::-webkit-scrollbar]:hidden">
-        {projects.flat().map((project) => {
+        {projects.map((project) => {
           const projectUrl = `/projects/${project.id}`;
           const isActive =
             pathname === projectUrl || pathname.startsWith(`${projectUrl}/`);
@@ -155,9 +155,9 @@ export function NavProjects() {
         })}
 
         {validating && (
-          <div className="flex flex-col gap-2 p-1">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <Skeleton key={index} className="w-full h-8 rounded-lg" />
+          <div className="flex flex-col gap-2 p-px">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <Skeleton key={index} className="w-full h-8 rounded-md" />
             ))}
           </div>
         )}

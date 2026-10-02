@@ -10,7 +10,7 @@ export default function Page() {
         description="Workflows, credentials and executions"
       />
       <SectionCards />
-      <SectionProject projectId={null} />
+      <SectionProject />
     </div>
   );
 }
