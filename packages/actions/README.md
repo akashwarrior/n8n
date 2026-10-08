@@ -1,53 +1,40 @@
 # @n8n/actions
 
-A package that provides action providers and their configurations for the n8n workflow automation platform.
+Browser-safe provider definitions, action metadata, validation helpers and step
+execution functions shared by the web editor and the executor.
 
-## Overview
+## Providers and actions
 
-This package exports a collection of **Providers**, each containing:
+| Provider  | Actions                                                                                  | Credential                    |
+| --------- | ---------------------------------------------------------------------------------------- | ----------------------------- |
+| `trigger` | `manual`, `schedule`, `webhook`                                                          | `webhook` (optional, webhook) |
+| `system`  | `http-request`, `condition`, `switch`, `transform`, `loop`, `delay`, `respond-webhook`   | `http` (optional, HTTP)       |
+| `ai`      | `generate`                                                                               | `ai` (required)               |
+| `resend`  | `send-email`                                                                             | `resend` (required)           |
 
-- **Actions** - Executable functions with configurable parameters
-- **Form Fields** - UI configuration for credential inputs
-- **Credential Mapping** - How credentials map to environment variables
-- **Icons** - Visual representations for the UI
-
-## Available Providers
-
-| Provider   | Description                                  |
-| ---------- | -------------------------------------------- |
-| `triggers` | Trigger-based actions for starting workflows |
-| `resend`   | Email sending capabilities via Resend API    |
-| `system`   | System-level actions and utilities           |
-
-## Installation
-
-Add it to your `package.json` dependencies:
-
-```json
-{
-  "dependencies": {
-    "@n8n/actions": "workspace:*"
-  }
-}
-```
+Each action declares its own `credential` requirement; `http` and `webhook`
+are credential-only providers.
 
 ## Usage
 
-```typescript
-import { PROVIDERS } from "@n8n/actions";
-import type { Provider, ActionConfigField } from "@n8n/actions/types";
+Everything is exported from the package entry point `@n8n/actions`:
 
-// Access all available providers
-PROVIDERS.forEach((provider) => {
-  console.log(provider.label, provider.actions);
-});
+```typescript
+import {
+  ACTION_IDS,
+  PROVIDER_IDS,
+  findAction,
+  findNodeAction,
+  getWorkflowProblems,
+  applyWorkflowPatch,
+  layoutWorkflowNodes,
+  ActionError,
+} from "@n8n/actions"
 ```
 
-## Exports
+## Rules
 
-| Export              | Description                                     |
-| ------------------- | ----------------------------------------------- |
-| `PROVIDERS`         | Array of all available action providers         |
-| `Provider`          | TypeScript type for a provider definition       |
-| `ActionConfigField` | TypeScript type for action configuration fields |
-| `ProviderType`      | Union type of available provider types          |
+- Keep this package browser-safe (no Node-only imports). Server capabilities
+  such as guarded `fetch` and `AbortSignal` are injected via `ExecutionContext`.
+- Actions return their output directly and throw `ActionError(message, output?)`
+  on failure.
