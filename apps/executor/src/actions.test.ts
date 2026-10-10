@@ -4,10 +4,14 @@ import {
   findAction,
   ActionError,
   PROVIDER_IDS,
+  applyWorkflowPatch,
   getNodeProblem,
+  getNodeHeight,
   getSwitchOutputHandles,
   getWorkflowProblems,
+  isCompletePatchOp,
   isScheduleDue,
+  layoutWorkflowNodes,
   normalizeSwitchCases,
   sanitizeCredentialConfig,
   validateCronExpression,
@@ -745,6 +749,312 @@ describe("workflow progression & switch edge cases", () => {
     ])
     expect(cases[0]?.label).toBe("")
     expect(getSwitchOutputHandles({ cases })[0]?.label).toBe("Case 1")
+  })
+})
+
+describe("workflow drafts and layout", () => {
+  const trigger = {
+    ...stepNode("t1", PROVIDER_IDS.TRIGGER, ACTION_IDS.WEBHOOK),
+    position: { x: 100, y: 200 },
+  }
+  const condition = {
+    ...stepNode("c1", PROVIDER_IDS.SYSTEM, ACTION_IDS.CONDITION),
+    position: { x: 420, y: 200 },
+  }
+  const emailStep = {
+    id: "e1",
+    position: { x: 740, y: 200 },
+    data: {
+      label: "Send Email",
+      provider: PROVIDER_IDS.RESEND,
+      config: {
+        actionId: ACTION_IDS.SEND_EMAIL,
+        credentialId: "cred_real_123",
+        to: "ops@acme.io",
+        subject: "Old Subject",
+        body: "Hello",
+      },
+    },
+  }
+  const baseNodes = [trigger, condition, emailStep]
+  const baseEdges = [
+    link("t1", "c1"),
+    { ...link("c1", "e1"), sourceHandle: "true" },
+  ]
+
+  test("updateNode changes only the requested field and ignores supplied credentials", () => {
+    const res = applyWorkflowPatch(baseNodes, baseEdges, {
+      mode: "patch",
+      nodes: null,
+      edges: null,
+      ops: [
+        {
+          op: "updateNode",
+          id: "e1",
+          label: null,
+          description: null,
+          sourceHandle: null,
+          afterNodeId: null,
+          beforeNodeId: null,
+          config: { subject: "BTC Alert", credentialId: "cred_fake_injected" },
+        },
+      ],
+    })
+
+    expect(res.structureChanged).toBe(false)
+    expect(res.appliedOps).toBe(1)
+    expect(res.nodes).toMatchObject([
+      trigger,
+      condition,
+      {
+        ...emailStep,
+        data: {
+          ...emailStep.data,
+          config: { ...emailStep.data.config, subject: "BTC Alert" },
+        },
+      },
+    ])
+    expect(res.edges).toMatchObject(baseEdges)
+  })
+
+  test("inserting and removing a step reconnects the original branch", () => {
+    const res = applyWorkflowPatch(baseNodes, baseEdges, {
+      mode: "patch",
+      ops: [
+        {
+          op: "addNode",
+          id: "delay-1",
+          label: "Wait 30s",
+          provider: PROVIDER_IDS.SYSTEM,
+          config: {
+            actionId: ACTION_IDS.DELAY,
+            duration: 30,
+            unit: "seconds",
+            credentialId: "should_be_stripped",
+          },
+          afterNodeId: "c1",
+          sourceHandle: "true",
+          beforeNodeId: "e1",
+        },
+      ],
+    })
+
+    expect(res.structureChanged).toBe(true)
+    const delayNode = res.nodes.find((n) => n.id === "delay-1")!
+    const emailNode = res.nodes.find((n) => n.id === "e1")!
+    expect(delayNode.data.config?.credentialId).toBeUndefined()
+    expect(delayNode.position).toEqual(emailStep.position)
+    expect(emailNode.position.x).toBeGreaterThan(delayNode.position.x)
+    expect(res.edges).toHaveLength(3)
+    expect(res.edges).toContainEqual(
+      expect.objectContaining({
+        source: "c1",
+        sourceHandle: "true",
+        target: "delay-1",
+      })
+    )
+    expect(res.edges).toContainEqual(
+      expect.objectContaining({ source: "delay-1", target: "e1" })
+    )
+    expect(res.edges).toContainEqual(expect.objectContaining(baseEdges[0]!))
+
+    const removed = applyWorkflowPatch(res.nodes, res.edges, {
+      mode: "patch",
+      ops: [{ op: "removeNode", id: "delay-1", reconnect: true }],
+    })
+
+    expect(removed.nodes.map((n) => n.id)).toEqual(["t1", "c1", "e1"])
+    expect(removed.edges).toHaveLength(2)
+    expect(removed.edges).toContainEqual(
+      expect.objectContaining({
+        source: "c1",
+        sourceHandle: "true",
+        target: "e1",
+      })
+    )
+  })
+
+  test("isCompletePatchOp filters out incomplete streamed patch ops", () => {
+    const update = { op: "updateNode", id: "e1" } as const
+    const add = {
+      op: "addNode",
+      id: "d1",
+      provider: PROVIDER_IDS.SYSTEM,
+    } as const
+    expect(isCompletePatchOp(update)).toBe(false)
+    expect(isCompletePatchOp({ ...update, config: { subject: "Hi" } })).toBe(
+      true
+    )
+    expect(isCompletePatchOp(add)).toBe(false)
+    expect(
+      isCompletePatchOp({ ...add, config: { actionId: ACTION_IDS.DELAY } })
+    ).toBe(true)
+  })
+
+  test("replace repairs edge IDs, drops incoming trigger edges and lays out branches", () => {
+    const res = applyWorkflowPatch([], [], {
+      mode: "replace",
+      ops: null,
+      nodes: [
+        stepNode("t1", PROVIDER_IDS.TRIGGER, ACTION_IDS.SCHEDULE),
+        stepNode("h1", PROVIDER_IDS.SYSTEM, ACTION_IDS.HTTP_REQUEST),
+        stepNode("c1", PROVIDER_IDS.SYSTEM, ACTION_IDS.CONDITION),
+        stepNode("e-true", PROVIDER_IDS.RESEND, ACTION_IDS.SEND_EMAIL),
+        stepNode("e-false", PROVIDER_IDS.RESEND, ACTION_IDS.SEND_EMAIL),
+      ],
+      edges: [
+        { id: "edge-1", source: "t1", target: "h1" },
+        { id: "edge-1", source: "h1", target: "c1" },
+        { id: "", source: "c1", sourceHandle: "false", target: "e-false" },
+        { id: "", source: "c1", sourceHandle: "true", target: "e-true" },
+        { id: "bad", source: "e-true", target: "t1" },
+      ],
+    })
+
+    expect(res.edges.some((edge) => edge.target === "t1")).toBe(false)
+    expect(res.edges).toHaveLength(4)
+    expect(new Set(res.edges.map((e) => e.id)).size).toBe(4)
+    expect(res.edges.every((edge) => edge.id)).toBe(true)
+
+    const byId = new Map(res.nodes.map((n) => [n.id, n.position]))
+    const trigger = byId.get("t1")!
+    const request = byId.get("h1")!
+    const condition = byId.get("c1")!
+    const high = byId.get("e-true")!
+    const low = byId.get("e-false")!
+    expect(trigger.x).toBeLessThan(request.x)
+    expect(request.x).toBeLessThan(condition.x)
+    expect(trigger.y).toBe(request.y)
+    expect(request.y).toBe(condition.y)
+    expect(high.x).toBeGreaterThan(condition.x)
+    expect(high.x).toBe(low.x)
+    expect(high.y).toBeLessThan(low.y)
+    expect((high.y + low.y) / 2).toBe(condition.y)
+  })
+
+  test("diamond merges stay centered between their branches", () => {
+    const diamond = layoutWorkflowNodes(
+      [
+        { id: "t", data: { provider: PROVIDER_IDS.TRIGGER } },
+        {
+          id: "c",
+          data: {
+            provider: PROVIDER_IDS.SYSTEM,
+            config: { actionId: ACTION_IDS.CONDITION },
+          },
+        },
+        { id: "a", data: { provider: PROVIDER_IDS.SYSTEM } },
+        { id: "b", data: { provider: PROVIDER_IDS.SYSTEM } },
+        { id: "m", data: { provider: PROVIDER_IDS.SYSTEM } },
+      ],
+      [
+        { id: "1", source: "t", target: "c" },
+        { id: "2", source: "c", sourceHandle: "true", target: "a" },
+        { id: "3", source: "c", sourceHandle: "false", target: "b" },
+        { id: "4", source: "a", target: "m" },
+        { id: "5", source: "b", target: "m" },
+      ]
+    )
+    const pos = new Map(diamond.map((n) => [n.id, n.position!]))
+    expect(pos.get("a")!.y).toBeLessThan(pos.get("b")!.y)
+    expect(pos.get("m")!.y).toBe(pos.get("c")!.y)
+    expect(pos.get("m")!.x).toBeGreaterThan(pos.get("a")!.x)
+  })
+
+  test("drafts keep existing credentials and only default required credentials", () => {
+    const existing = [
+      stepNode("private", PROVIDER_IDS.SYSTEM, ACTION_IDS.HTTP_REQUEST, {
+        credentialId: "my-http",
+      }),
+      stepNode("notify", PROVIDER_IDS.RESEND, ACTION_IDS.SEND_EMAIL, {
+        credentialId: "my-mail",
+      }),
+    ]
+    const options = {
+      defaultCredentials: {
+        [PROVIDER_IDS.RESEND]: "default-mail",
+        [PROVIDER_IDS.AI]: "default-ai",
+        [PROVIDER_IDS.HTTP]: "default-http",
+      },
+    }
+    const email = stepNode("email", PROVIDER_IDS.RESEND, ACTION_IDS.SEND_EMAIL)
+    const ai = stepNode("ai", PROVIDER_IDS.AI, ACTION_IDS.AI_GENERATE)
+    const replaced = applyWorkflowPatch(
+      existing,
+      [],
+      {
+        mode: "replace",
+        nodes: [
+          stepNode("private", PROVIDER_IDS.SYSTEM, ACTION_IDS.HTTP_REQUEST, {
+            url: "https://api.example.org/v2",
+          }),
+          stepNode("public", PROVIDER_IDS.SYSTEM, ACTION_IDS.HTTP_REQUEST),
+          email,
+          ai,
+        ],
+      },
+      options
+    )
+    const added = applyWorkflowPatch(
+      existing,
+      [],
+      {
+        mode: "patch",
+        ops: [
+          { op: "addNode", id: email.id, ...email.data, afterNodeId: "notify" },
+          { op: "addNode", id: ai.id, ...ai.data, afterNodeId: "private" },
+        ],
+      },
+      options
+    )
+
+    for (const { nodes } of [replaced, added]) {
+      const credentials = Object.fromEntries(
+        nodes.map((n) => [n.id, n.data.config?.credentialId])
+      )
+      expect(credentials).toMatchObject({
+        private: "my-http",
+        email: "my-mail",
+        ai: "default-ai",
+      })
+    }
+    expect(
+      replaced.nodes.find((n) => n.id === "public")!.data.config
+    ).not.toHaveProperty("credentialId")
+
+    const fresh = applyWorkflowPatch(
+      [],
+      [],
+      { mode: "replace", nodes: [email] },
+      options
+    )
+    expect(fresh.nodes[0]?.data.config?.credentialId).toBe("default-mail")
+  })
+
+  test("layoutWorkflowNodes prevents tall Switch nodes from overlapping siblings", () => {
+    const cases = Array.from({ length: 6 }, (_, i) => ({
+      id: `case-${i + 1}`,
+      label: `Case ${i + 1}`,
+      operator: "equals",
+      value: String(i + 1),
+    }))
+    const nodes: WorkflowNode[] = [
+      stepNode("t1", PROVIDER_IDS.TRIGGER, ACTION_IDS.MANUAL),
+      stepNode("sw", PROVIDER_IDS.SYSTEM, ACTION_IDS.SWITCH, {
+        value: "x",
+        cases,
+      }),
+      stepNode("sibling", PROVIDER_IDS.SYSTEM, ACTION_IDS.DELAY),
+    ]
+    const laidOut = layoutWorkflowNodes(nodes, [
+      link("t1", "sw"),
+      link("t1", "sibling"),
+    ])
+    const swNode = laidOut.find((n) => n.id === "sw")!
+    const siblingNode = laidOut.find((n) => n.id === "sibling")!
+    expect(siblingNode.position.y).toBeGreaterThan(
+      swNode.position.y + getNodeHeight(swNode.data)
+    )
   })
 })
 

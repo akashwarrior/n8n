@@ -412,6 +412,20 @@ export function getWorkflowProblems(
 }
 
 export {
+  NODE_HEIGHT,
+  NODE_PITCH,
+  NODE_WIDTH,
+  applyWorkflowPatch,
+  findFreePosition,
+  getNodeHeight,
+  isCompletePatchOp,
+  layoutWorkflowNodes,
+  pickSourceHandle,
+  type WorkflowDraftPayload,
+  type WorkflowPatchOp,
+} from "./patch"
+
+export {
   CONDITION_OPERATORS,
   UNARY_CONDITION_OPERATORS,
   normalizeConditionRules,
