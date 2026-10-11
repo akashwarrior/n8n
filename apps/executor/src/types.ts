@@ -1,22 +1,14 @@
-import type {
-  WorkflowEdge,
-  WorkflowNode,
-} from "@n8n/actions/types";
-
-export type { WorkflowEdge as ExecutorEdge, WorkflowNode as ExecutorNode };
-
-export type NodeRunStatus = "SUCCESS" | "ERROR" | "CANCELLED";
+type NodeRunStatus = "SUCCESS" | "ERROR" | "SKIPPED"
 
 export type NodeRunResult = {
-  nodeId: string;
-  status: NodeRunStatus;
-  simulated: boolean;
-  input?: unknown;
-  output?: unknown;
-  error?: string | null;
-  durationMs: number;
-  startedAt: Date;
-  completedAt: Date;
-};
+  nodeId: string
+  status: NodeRunStatus
+  input?: unknown
+  output?: unknown
+  error?: string | null
+  durationMs: number
+  startedAt: Date
+  completedAt: Date
+}
 
-export type TriggerPayload = Record<string, unknown> | undefined;
+export type TriggerPayload = Record<string, unknown> | undefined

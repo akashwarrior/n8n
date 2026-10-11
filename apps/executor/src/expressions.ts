@@ -1,115 +1,110 @@
-type OutputValue = unknown;
+import {
+  isJsonField,
+  isRecord,
+  toText,
+  type ActionConfigField,
+} from "@n8n/actions"
 
-export type NodeOutputMap = Map<string, OutputValue>;
+type Aliases = Map<string, { output: unknown }>
 
-const TOKEN_REGEX = /\{\{\s*([^{}]+?)\s*\}\}/g;
+const TOKEN_REGEX = /\{\{\s*([^{}]+?)\s*\}\}/g
+const EXACT_TOKEN_REGEX = /^\{\{\s*([^{}]+?)\s*\}\}$/
+const BLOCKED_PATH_PARTS = new Set(["__proto__", "prototype", "constructor"])
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function getByPath(
-  value: unknown,
-  path: string,
-): OutputValue | undefined {
-  const parts = path.split(".").filter(Boolean);
-  let current = value;
+function getByPath(value: unknown, path: string): unknown {
+  const parts = path.split(".").filter(Boolean)
+  let current = value
   for (const part of parts) {
+    if (BLOCKED_PATH_PARTS.has(part)) return undefined
     if (Array.isArray(current)) {
-      const index = Number(part);
-      if (Number.isNaN(index)) return undefined;
-      current = current[index];
-    } else if (isPlainObject(current)) {
-      current = current[part];
+      if (!/^(0|[1-9]\d*)$/.test(part)) return undefined
+      const index = Number(part)
+      current = current[index]
+    } else if (isRecord(current) && Object.hasOwn(current, part)) {
+      current = current[part]
     } else {
-      return undefined;
+      return undefined
     }
   }
-  return current;
+  return current
 }
-
-export function formatValue(value: unknown): string {
-  if (value === undefined || value === null) return "";
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
-}
-
-export type NodeAlias = { nodeId: string; output: OutputValue };
 
 export function buildAliasIndex(
   nodes: { id: string; name?: string }[],
-  outputs: NodeOutputMap,
-) {
-  const aliases = new Map<string, NodeAlias>();
-
-  for (const node of nodes) {
-    const output = outputs.get(node.id);
-    if (output === undefined) continue;
-    const entry: NodeAlias = { nodeId: node.id, output };
-
-    const names = [node.name, node.id].filter((name): name is string =>
-      Boolean(name?.trim()),
-    );
-    const seen = new Set<string>();
-    for (const name of names) {
-      const key = name.trim().toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      aliases.set(key, entry);
+  outputs: Map<string, unknown>
+): Aliases {
+  const aliases: Aliases = new Map()
+  for (const { id, name } of nodes) {
+    if (name?.trim() && outputs.has(id)) {
+      aliases.set(name.trim().toLowerCase(), { output: outputs.get(id) })
     }
   }
-
-  return aliases;
+  // An explicit id must always resolve even when a label matches it.
+  for (const [id, output] of outputs) aliases.set(id.toLowerCase(), { output })
+  return aliases
 }
 
-export function resolveString(
-  value: string,
-  aliases: Map<string, NodeAlias>,
-): string {
-  return value.replace(TOKEN_REGEX, (raw, expression: string) => {
-    const expr = expression.trim();
-    if (!expr) return raw;
+// Try the longest label first so labels can contain dots.
+function lookupExpression(expr: string, aliases: Aliases) {
+  for (let end = expr.length; end > 0; end = expr.lastIndexOf(".", end - 1)) {
+    const entry = aliases.get(expr.slice(0, end).toLowerCase())
+    if (entry)
+      return {
+        value:
+          end === expr.length
+            ? entry.output
+            : getByPath(entry.output, expr.slice(end + 1)),
+      }
+  }
+}
 
-    const normalized = expr.toLowerCase();
-    const direct = aliases.get(normalized);
-    if (direct) {
-      return formatValue(direct.output);
+function resolveString(value: string, aliases: Aliases, json = false): unknown {
+  const exact = value.trim().match(EXACT_TOKEN_REGEX)
+  if (exact) {
+    const resolved = lookupExpression(exact[1]!.trim(), aliases)
+    return resolved ? resolved.value : value
+  }
+
+  // In JSON, quoted substitutions are text, unquoted ones retain their type.
+  let quoted = false
+  const tokens = json ? /\\.|"|\{\{([^{}]+)\}\}/g : TOKEN_REGEX
+  return value.replace(tokens, (raw, expression?: string) => {
+    if (!expression) {
+      if (raw === '"') quoted = !quoted
+      return raw
     }
-
-    const prefixAliases = Array.from(aliases.entries())
-      .filter(([alias]) => normalized.startsWith(alias + "."))
-      .sort(([a], [b]) => b.length - a.length);
-
-    for (const [alias, entry] of prefixAliases) {
-      const path = expr.slice(alias.length + 1);
-      const resolved = getByPath(entry.output, path);
-      return formatValue(resolved);
-    }
-
-    return raw;
-  });
+    const resolved = lookupExpression(expression.trim(), aliases)
+    if (!resolved) return raw
+    if (!json) return toText(resolved.value)
+    return quoted
+      ? JSON.stringify(toText(resolved.value)).slice(1, -1)
+      : JSON.stringify(resolved.value ?? null)
+  })
 }
 
 export function resolveConfigExpressions(
   config: Record<string, unknown>,
-  aliases: Map<string, NodeAlias>,
+  aliases: Aliases,
+  fields: ActionConfigField[] = []
 ): Record<string, unknown> {
-  const resolved: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(config)) {
-    if (typeof value === "string") {
-      resolved[key] = resolveString(value, aliases);
-    } else if (isPlainObject(value)) {
-      resolved[key] = resolveConfigExpressions(value, aliases);
-    } else {
-      resolved[key] = value;
-    }
+  return Object.fromEntries(
+    Object.entries(config).map(([key, value]) => {
+      const field = fields.find((item) => item.name === key)
+      if (field && typeof value === "string" && value.includes("{{")) {
+        return [key, resolveString(value, aliases, isJsonField(field, config))]
+      }
+      return [key, resolveValue(value, aliases)]
+    })
+  )
+}
+
+function resolveValue(value: unknown, aliases: Aliases): unknown {
+  if (typeof value === "string") return resolveString(value, aliases)
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveValue(item, aliases))
   }
-  return resolved;
+  if (isRecord(value)) {
+    return resolveConfigExpressions(value, aliases)
+  }
+  return value
 }
