@@ -1,56 +1,48 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
-  provider        = "prisma-client"
-  output          = "../src/generated/prisma"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
 }
 
-model Users {
-  id            String     @id
+model User {
+  id            String    @id
   name          String
-  email         String
-  emailVerified Boolean    @default(false)
+  email         String    @unique
+  emailVerified Boolean   @default(false)
   image         String?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
-  sessions      Sessions[]
-  accounts      Accounts[]
-  projects      Projects[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  projects      Project[]
 
-  @@unique([email])
   @@map("users")
 }
 
-model Sessions {
+model Session {
   id        String   @id
   expiresAt DateTime
-  token     String
+  token     String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   ipAddress String?
   userAgent String?
   userId    String
-  users     Users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([token])
   @@index([userId])
   @@map("sessions")
 }
 
-model Accounts {
+model Account {
   id                    String    @id
   accountId             String
   providerId            String
   userId                String
-  users                 Users     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   accessToken           String?
   refreshToken          String?
   idToken               String?
@@ -65,7 +57,7 @@ model Accounts {
   @@map("accounts")
 }
 
-model Verifications {
+model Verification {
   id         String   @id
   identifier String
   value      String
@@ -77,97 +69,99 @@ model Verifications {
   @@map("verifications")
 }
 
-model Projects {
-  id          String               @id @default(nanoid())
+model Project {
+  id          String       @id @default(nanoid())
   name        String
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  workflows   Workflows[]
-  credentials Credentials[]
-  executions  WorkflowExecutions[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  workflows   Workflow[]
+  credentials Credential[]
+  executions  Execution[]
 
   userId String
-  user   Users  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("projects")
 }
 
-model Workflows {
-  id         String               @id @default(nanoid())
+model Workflow {
+  id         String      @id @default(nanoid())
   name       String
   nodes      Json
   edges      Json
-  isActive   Boolean              @default(true)
-  createdAt  DateTime             @default(now())
-  updatedAt  DateTime             @updatedAt
-  executions WorkflowExecutions[]
+  isActive   Boolean     @default(false)
+  starred    Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  executions Execution[]
 
   projectId String
-  project   Projects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@map("workflows")
 }
 
-model Credentials {
+model Credential {
   id        String   @id @default(nanoid())
   name      String
-  type      String // validated on application level
+  provider  String
   config    Json
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   projectId String
-  project   Projects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@map("credentials")
 }
 
 enum ExecutionStatus {
-  IDLE
   PENDING
   RUNNING
   SUCCESS
   ERROR
-  CANCELLED
+  SKIPPED
 }
 
-model WorkflowExecutions {
-  id             Int              @id @default(autoincrement())
-  status         ExecutionStatus  @default(PENDING)
-  duration       Int?
-  startedAt      DateTime         @default(now())
-  completedAt    DateTime?
-  nodeExecutions NodeExecutions[]
+model Execution {
+  id          Int             @id @default(autoincrement())
+  status      ExecutionStatus @default(PENDING)
+  durationMs  Int?
+  startedAt   DateTime        @default(now())
+  completedAt DateTime?
+  steps       NodeExecution[]
 
   workflowId String
-  workflow   Workflows @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   projectId  String
-  project    Projects  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
-  @@index([workflowId, projectId])
-  @@map("workflow_executions")
+  @@index([projectId, startedAt])
+  @@index([workflowId, startedAt])
+  @@index([status])
+  @@map("executions")
 }
 
-model NodeExecutions {
+model NodeExecution {
   id          Int             @id @default(autoincrement())
   nodeId      String
-  nodeName    String?
-  nodeType    String
+  label       String?
+  provider    String
   actionId    String?
   status      ExecutionStatus @default(PENDING)
   input       Json?
   output      Json?
   error       String?
-  duration    Int?
+  durationMs  Int?
   startedAt   DateTime?
   completedAt DateTime?
 
   executionId Int
-  execution   WorkflowExecutions @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
 
-  @@index([executionId])
+  @@unique([executionId, nodeId])
   @@map("node_executions")
 }

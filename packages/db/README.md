@@ -1,58 +1,38 @@
 # @n8n/db
 
-Database package for the workflow automation platform using Prisma ORM with PostgreSQL.
+Database package for the workflow automation platform using Prisma 7 with
+PostgreSQL, plus AES-256-GCM helpers for credential secrets.
 
 ## Models
 
-- **Users** - User accounts & authentication
-- **Projects** - Project containers for organizing workflows
-- **Workflows** - Workflow definitions (nodes & edges as JSON)
-- **Credentials** - Third-party service configs
-- **WorkflowExecutions** - Workflow run history
-- **NodeExecutions** - Individual node execution logs
-
-## Installation
-
-Add it to your `package.json` dependencies:
-
-```json
-{
-  "dependencies": {
-    "@n8n/db": "workspace:*"
-  }
-}
-```
+- **User**, **Session**, **Account**, **Verification** — Better Auth tables
+- **Project** — Project containers for organizing workflows and credentials
+- **Workflow** — Workflow definitions (`nodes` & `edges` as JSON)
+- **Credential** — Encrypted third-party service credentials (`provider`, `config`)
+- **Execution** — Workflow run history (`status`, `durationMs`, timestamps)
+- **NodeExecution** — Per-step execution logs (`provider`, `label`, `input`, `output`, `error`, `durationMs`)
 
 ## Setup
 
-1. Set your `DATABASE_URL` in `.env`:
-   ```
-   DATABASE_URL="postgresql://postgres:password@localhost:5432/n8n"
-   ```
-2. Generate the Prisma client:
+1. Copy `.env.example` to `.env` and set `DATABASE_URL` and `CREDENTIALS_ENCRYPTION_KEY`.
+2. Apply migrations (also generates the Prisma client):
    ```bash
-   bun db:generate
-   ```
-3. Run migrations:
-   ```bash
-   bun db:migrate    # development
-   bun db:deploy     # production
+   pnpm --filter @n8n/db db:migrate   # development
+   pnpm --filter @n8n/db db:deploy    # production
    ```
 
 ## Usage
 
 ```typescript
-import { prisma } from "@n8n/db";
+import {
+  prisma,
+  safeCredentialSelect,
+  encryptSecrets,
+  decryptSecrets,
+  type Workflow,
+} from "@n8n/db";
 
-// Example: Get all workflows for a project
-const workflows = await prisma.workflows.findMany({
+const workflows = await prisma.workflow.findMany({
   where: { projectId: "project_123" },
 });
 ```
-
-## Exports
-
-| Export   | Description                              |
-| -------- | ---------------------------------------- |
-| `prisma` | Prisma client instance                   |
-| `*`      | All generated Prisma types (from client) |
