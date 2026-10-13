@@ -1,195 +1,188 @@
-import { prisma } from "@n8n/db";
-import { mapCredentials, parseJson, PROVIDER_TYPES } from "@n8n/actions/server";
-import { executeGraph, type EngineOptions } from "./engine";
-import type {
-  ExecutorEdge,
-  ExecutorNode,
-  NodeRunResult,
-  TriggerPayload,
-} from "./types";
+import { decryptSecrets, prisma } from "@n8n/db"
+import {
+  getActionId,
+  parseJson,
+  type WebhookResponsePayload,
+  type WorkflowEdge,
+  type WorkflowNode,
+} from "@n8n/actions"
+import { executeGraph, type EngineOptions } from "./engine"
+import { createSafeFetch } from "./safe-fetch"
+import type { NodeRunResult } from "./types"
 
-const SIMULATE_ALL = process.env.EXECUTOR_SIMULATE_ALL === "true";
-const SIMULATE_DELAY_MS = Number(process.env.EXECUTOR_NODE_DELAY_MS || 400);
+const NODE_TIMEOUT_MS = Number(process.env.EXECUTOR_NODE_TIMEOUT_MS) || 30_000
+const getFetch = (credentialHeader?: string) =>
+  createSafeFetch({
+    credentialHeader,
+    allowPrivate: process.env.EXECUTOR_ALLOW_PRIVATE_NETWORK === "true",
+    timeoutMs: Number(process.env.EXECUTOR_HTTP_TIMEOUT_MS) || 60_000,
+  })
 
-export function findTriggerNode(
-  nodes: ExecutorNode[],
-  triggerNodeId?: string,
-): ExecutorNode | undefined {
-  return (
-    nodes.find((n) => n.id === triggerNodeId) ??
-    nodes.find((n) => n.data?.provider === PROVIDER_TYPES.TRIGGERS)
-  );
+export type RunExecutionOptions = {
+  triggerPayload?: string
+  recoverRunning?: boolean
+  onWebhookResponse?: (response: WebhookResponsePayload) => Promise<void> | void
 }
 
-type CredentialRecord = {
-  id: string;
-  type: string;
-  config: unknown;
-};
-
 export async function runExecution(
-  executionId: string,
-  triggerNodeId?: string,
-  rawTriggerPayload?: string,
+  executionId: number,
+  options: RunExecutionOptions = {}
 ): Promise<void> {
-  const startedAt = Date.now();
-  const log = (message: string) =>
-    console.log(`[executor] #${executionId} ${message}`);
+  const startedAt = Date.now()
 
-  const execution = await prisma.workflowExecutions.findUnique({
-    where: { id: Number(executionId) },
-    include: { workflow: true, nodeExecutions: true },
-  });
-
-  if (!execution) {
-    log("execution not found, skipping");
-    return;
+  const execution = await prisma.execution.findUnique({
+    where: { id: executionId },
+    include: { workflow: true },
+  })
+  // Already finished, deleted, or (unless recovering) running elsewhere.
+  if (
+    !execution ||
+    (execution.status !== "PENDING" &&
+      !(execution.status === "RUNNING" && options.recoverRunning))
+  ) {
+    return
   }
 
-  await prisma.workflowExecutions.update({
-    where: { id: execution.id },
+  // Claim the run atomically so two workers never execute it twice.
+  const claimed = await prisma.execution.updateMany({
+    where: {
+      id: execution.id,
+      status: execution.status,
+      startedAt: execution.startedAt,
+    },
     data: { status: "RUNNING", startedAt: new Date() },
-  });
+  })
+  if (claimed.count === 0) return
 
-  const nodes = (execution.workflow.nodes as unknown as ExecutorNode[]) || [];
-  const edges = (execution.workflow.edges as unknown as ExecutorEdge[]) || [];
+  const nodes = Array.isArray(execution.workflow.nodes)
+    ? (execution.workflow.nodes as unknown as WorkflowNode[])
+    : []
+  const edges = Array.isArray(execution.workflow.edges)
+    ? (execution.workflow.edges as unknown as WorkflowEdge[])
+    : []
 
-  const trigger = findTriggerNode(nodes, triggerNodeId);
-  if (!trigger) {
-    log("no trigger node found, marking execution as error");
-    await finishExecution(execution.id, "ERROR", startedAt);
-    return;
+  if (options.recoverRunning) {
+    await prisma.nodeExecution.deleteMany({
+      where: { executionId: execution.id },
+    })
   }
+  await prisma.nodeExecution.createMany({
+    data: nodes.map((node) => ({
+      executionId: execution.id,
+      nodeId: node.id,
+      actionId: getActionId(node.data) ?? "",
+      provider: node.data?.provider ?? "",
+      label: node.data?.label ?? "",
+    })),
+    skipDuplicates: true,
+  })
 
-  const credentials = await loadCredentials(execution.projectId);
+  const credentialIds = nodes.flatMap((node) => {
+    const id = node.data?.config?.credentialId
+    return typeof id === "string" && id.trim() ? [id.trim()] : []
+  })
+  const credentials = credentialIds.length
+    ? await prisma.credential.findMany({
+        where: { projectId: execution.projectId, id: { in: credentialIds } },
+        select: { id: true, provider: true, config: true },
+      })
+    : []
+  let responded = false
+  const respond = async (response: WebhookResponsePayload) => {
+    if (responded) return
+    responded = true
+    await options.onWebhookResponse?.(response)
+  }
 
   const { status, results } = await executeGraph({
     nodes,
     edges,
-    triggerNodeId: trigger.id,
-    triggerPayload: parseTriggerPayload(rawTriggerPayload),
-    simulateAll: SIMULATE_ALL,
-    simulateDelayMs: SIMULATE_DELAY_MS,
-    resolveCredentials: (node) => resolveNodeCredentials(node, credentials),
+    triggerPayload: options.triggerPayload
+      ? parseJson(options.triggerPayload)
+      : undefined,
+    nodeTimeoutMs: NODE_TIMEOUT_MS,
+    getFetch,
+    resolveCredentials: (node, provider) => {
+      const id = node.data?.config?.credentialId
+      if (typeof id !== "string") return null
+      const credential = credentials.find(
+        (item) => item.id === id.trim() && item.provider === provider
+      )
+      return credential ? decryptSecrets(credential.config) : null
+    },
     onNodeStarted: (node) => markNodeRunning(execution.id, node.id),
-  } satisfies EngineOptions);
+    onNodeFinished: (result) => saveNodeResult(execution.id, result),
+    onWebhookResponse: respond,
+  } satisfies EngineOptions)
 
-  await persistResults(execution.id, nodes, results);
-  await finishExecution(execution.id, status, startedAt);
-}
+  const skippedResults = results.filter((result) => result.status === "SKIPPED")
+  await prisma.$transaction([
+    ...skippedResults.map((result) =>
+      prisma.nodeExecution.update({
+        where: {
+          executionId_nodeId: {
+            executionId: execution.id,
+            nodeId: result.nodeId,
+          },
+        },
+        data: resultData(result),
+      })
+    ),
+    prisma.execution.update({
+      where: { id: execution.id },
+      data: {
+        status,
+        durationMs: Date.now() - startedAt,
+        completedAt: new Date(),
+      },
+    }),
+  ])
 
-// ---------------------------------------------------------------------------
-// Credentials
-// ---------------------------------------------------------------------------
-
-async function loadCredentials(projectId: string): Promise<CredentialRecord[]> {
-  try {
-    return await prisma.credentials.findMany({ where: { projectId } });
-  } catch {
-    return [];
-  }
-}
-
-function resolveNodeCredentials(
-  node: ExecutorNode,
-  credentials: CredentialRecord[],
-): Record<string, string> {
-  const config = node.data?.config || {};
-  const credentialId = config.credentialId as string | undefined;
-  const providerType = node.data?.provider;
-
-  if (!credentialId || !providerType) return {};
-
-  const credential = credentials.find(
-    (c) => c.id === credentialId && c.type === providerType,
-  );
-
-  if (!credential) return {};
-
-  const credentialConfig =
-    credential.config && typeof credential.config === "object"
-      ? (credential.config as Record<string, unknown>)
-      : {};
-
-  return mapCredentials(providerType, credentialConfig);
-}
-
-// ---------------------------------------------------------------------------
-// Persistence
-// ---------------------------------------------------------------------------
-
-function parseTriggerPayload(raw: string | undefined): TriggerPayload {
-  return raw ? parseJson(raw) : undefined;
+  // A webhook caller waiting for a response always gets one.
+  await respond(
+    status === "ERROR"
+      ? {
+          statusCode: 500,
+          contentType: "application/json",
+          headers: {},
+          body: {
+            error: "Workflow failed before sending a response",
+            executionId,
+          },
+        }
+      : {
+          statusCode: 200,
+          contentType: "application/json",
+          headers: {},
+          body: { status: "completed", executionId },
+        }
+  )
 }
 
 async function markNodeRunning(executionId: number, nodeId: string) {
-  await prisma.nodeExecutions
-    .updateMany({
-      where: { executionId, nodeId },
+  await prisma.nodeExecution
+    .update({
+      where: { executionId_nodeId: { executionId, nodeId } },
       data: { status: "RUNNING", startedAt: new Date() },
     })
-    .catch(() => {});
+    .catch(() => {})
 }
 
-async function saveNodeResult(
-  executionId: number,
-  node: ExecutorNode,
-  result: NodeRunResult,
-) {
-  const existing = await prisma.nodeExecutions.findFirst({
-    where: { executionId, nodeId: result.nodeId },
-    select: { id: true },
-  });
-
-  const data = {
+function resultData(result: NodeRunResult) {
+  return {
     status: result.status,
     input: result.input as object | undefined,
     output: result.output as object | undefined,
     error: result.error ?? null,
-    duration: result.durationMs,
+    durationMs: result.durationMs,
     startedAt: result.startedAt,
     completedAt: result.completedAt,
-  };
-
-  if (existing) {
-    await prisma.nodeExecutions.update({ where: { id: existing.id }, data });
-  } else {
-    await prisma.nodeExecutions.create({
-      data: {
-        ...data,
-        executionId,
-        nodeId: result.nodeId,
-        nodeName: node.data?.label ?? "",
-        nodeType: node.data?.provider ?? "",
-        actionId: (node.data?.config?.actionId as string) ?? "",
-      },
-    });
   }
 }
 
-async function persistResults(
-  executionId: number,
-  nodes: ExecutorNode[],
-  results: NodeRunResult[],
-) {
-  for (const result of results) {
-    const node = nodes.find((n) => n.id === result.nodeId);
-    if (!node) continue;
-    await saveNodeResult(executionId, node, result);
-  }
-}
-
-async function finishExecution(
-  executionId: number,
-  status: "SUCCESS" | "ERROR",
-  startedAt: number,
-) {
-  await prisma.workflowExecutions.update({
-    where: { id: executionId },
-    data: {
-      status,
-      duration: Date.now() - startedAt,
-      completedAt: new Date(),
-    },
-  });
+async function saveNodeResult(executionId: number, result: NodeRunResult) {
+  await prisma.nodeExecution.update({
+    where: { executionId_nodeId: { executionId, nodeId: result.nodeId } },
+    data: resultData(result),
+  })
 }
