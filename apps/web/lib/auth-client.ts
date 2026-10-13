@@ -1,8 +1,7 @@
-import { createAuthClient } from "better-auth/react";
+import { createAuthClient } from "better-auth/react"
 
-const authClient = createAuthClient({
-  baseURL: "http://localhost:3000",
-});
+// A relative auth URL works in development, previews, and production.
+const authClient = createAuthClient()
 
 export const {
   signIn,
@@ -12,4 +11,4 @@ export const {
   updateUser,
   changeEmail,
   changePassword,
-} = authClient;
+} = authClient
