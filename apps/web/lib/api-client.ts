@@ -1,18 +1,17 @@
-import type {
-  Projects,
-  WorkflowExecutions,
-  Workflows as PrismaWorkflows,
-  Prisma,
-} from "@n8n/db";
-import type { ProviderType } from "@n8n/actions/types";
-import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow-types";
+import { mutate } from "swr"
+import type { Page } from "./pagination"
+import type { Execution, Project, Workflow as PrismaWorkflow } from "@n8n/db"
+import type { ProviderId } from "@n8n/actions"
+import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow"
+export type WorkflowStep = { provider?: string; actionId?: string }
 
 class ApiError extends Error {
-  public status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
+  constructor(
+    public readonly status: number,
+    message: string
+  ) {
+    super(message)
+    this.name = "ApiError"
   }
 }
 
@@ -23,147 +22,155 @@ async function apiCall<T>(endpoint: string, options?: RequestInit): Promise<T> {
       ...(options?.body && { "Content-Type": "application/json" }),
       ...options?.headers,
     },
-  });
+  })
 
   if (!response.ok) {
     const error = (await response.json().catch(() => null)) as {
-      error?: string;
-      message?: string;
-    } | null;
+      error?: string
+      message?: string
+    } | null
     throw new ApiError(
       response.status,
-      error?.error || error?.message || "Request failed",
-    );
+      error?.error || error?.message || "Request failed"
+    )
   }
 
-  return await response.json();
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
 }
 
-export interface Workflows extends Omit<PrismaWorkflows, "nodes" | "edges"> {
-  nodes: WorkflowNode[];
-  edges: WorkflowEdge[];
+export interface WorkflowItem extends Omit<PrismaWorkflow, "nodes" | "edges"> {
+  steps?: WorkflowStep[]
+  project?: { id: string; name: string }
+  lastExecution?: Pick<Execution, "id" | "status" | "startedAt"> | null
 }
 
-interface WorkflowCreateType extends Omit<
-  Prisma.WorkflowsCreateInput,
-  "project" | "nodes" | "edges"
-> {
-  name: string;
-  nodes: WorkflowNode[];
-  edges: WorkflowEdge[];
+export interface CredentialItem {
+  id: string
+  name: string
+  provider: ProviderId
+  projectId: string
+  createdAt: Date | string
+  updatedAt: Date | string
+  project?: { id: string; name: string }
 }
 
-export type WorkflowUpdateInput = Partial<Workflows> & { id: string };
-export type WorkflowCreateInput = WorkflowCreateType & { projectId: string };
-
-const workflow = {
-  update: (data: WorkflowUpdateInput) =>
-    apiCall<Workflows>(`/api/workflows/${data.id}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    }),
-
-  delete: (data: { id: string }) =>
-    apiCall<Workflows>(`/api/workflows/${data.id}`, {
-      method: "DELETE",
-    }),
-
-  create: (data: WorkflowCreateInput) =>
-    apiCall<Workflows>("/api/workflows", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-};
-
-export type projectCreateInput = Omit<Prisma.ProjectsCreateInput, "user">;
-export type projectUpdateInput = Prisma.ProjectsUpdateInput & { id: string };
-
-const project = {
-  create: (data: projectCreateInput) =>
-    apiCall<Projects>("/api/projects", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  update: (data: projectUpdateInput) =>
-    apiCall<Projects>(`/api/projects/${data.id}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    }),
-  delete: (data: { projectId: string }) =>
-    apiCall<Projects>(`/api/projects/${data.projectId}`, {
-      method: "DELETE",
-    }),
-};
-
-export interface Credentials
-  extends Omit<Prisma.CredentialsModel, "config" | "type"> {
-  type: ProviderType;
-  config?: Record<string, string>;
+export type ExecutionItem = Execution & {
+  project?: { name: string }
+  workflow?: { name: string }
 }
 
-export type credentialsCreateInput = Omit<
-  Credentials,
-  "id" | "createdAt" | "updatedAt" | "config"
-> & {
-  config: Record<string, string>;
-};
-export type credentialsUpdateInput = Partial<
-  Omit<Credentials, "config">
-> & {
-  id: string;
-  config?: Record<string, string>;
-};
+export type AnalyticsData = {
+  stats: {
+    total: number
+    successCount: number
+    errorCount: number
+    activeCount: number
+    skippedCount: number
+    avgDurationMs: number
+    successRate: number
+    activeWorkflows: number
+    totalWorkflows: number
+  }
+  dailyData: Array<{
+    date: string
+    success: number
+    error: number
+    other: number
+  }>
+  topWorkflows: Array<{
+    id: string
+    name: string
+    total: number
+    success: number
+    successRate: number
+  }>
+}
 
-const credential = {
-  create: (data: credentialsCreateInput) =>
-    apiCall<Credentials>("/api/credentials", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  update: (data: credentialsUpdateInput) =>
-    apiCall<Credentials>(`/api/credentials/${data.id}`, {
-      method: "PUT",
-      body: JSON.stringify(data),
-    }),
-  delete: (data: { credentialId: string }) =>
-    apiCall<Credentials>(`/api/credentials/${data.credentialId}`, {
-      method: "DELETE",
-    }),
+const send = (method: string, body?: unknown): RequestInit => ({
+  method,
+  ...(body !== undefined && { body: JSON.stringify(body) }),
+})
 
-  getAll: (data: { projectId: string; type?: ProviderType }) => {
-    const searchParams = new URLSearchParams({ projectId: data.projectId });
-    if (data.type) {
-      searchParams.set("type", data.type);
-    }
-
-    return apiCall<Credentials[]>(`/api/credentials?${searchParams}`, {
-      method: "GET",
-    });
-  },
-};
-
-type executionInput = {
-  workflowId: string;
-  projectId: string;
-  triggerNodeId: string;
-};
-
-const execution = {
-  execute: (data: executionInput) =>
-    apiCall<WorkflowExecutions>(`/api/executions`, {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-
-  delete: (data: { executionId: number }) =>
-    apiCall<WorkflowExecutions>(`/api/executions/${data.executionId}`, {
-      method: "DELETE",
-    }),
-};
+type GraphInput = { nodes: WorkflowNode[]; edges: WorkflowEdge[] }
 
 export const api = {
-  workflow,
-  project,
-  credential,
-  execution,
-};
+  projects: {
+    create: (data: { name: string }) =>
+      apiCall<Project>("/api/projects", send("POST", data)),
+    update: (id: string, data: { name: string }) =>
+      apiCall<Project>(`/api/projects/${id}`, send("PATCH", data)),
+    delete: (id: string) =>
+      apiCall<void>(`/api/projects/${id}`, send("DELETE")),
+  },
+  workflows: {
+    create: (data: GraphInput & { name: string; projectId: string }) =>
+      apiCall<PrismaWorkflow>("/api/workflows", send("POST", data)),
+    update: (
+      id: string,
+      data: Partial<GraphInput> & {
+        name?: string
+        isActive?: boolean
+        starred?: boolean
+      }
+    ) => apiCall<PrismaWorkflow>(`/api/workflows/${id}`, send("PATCH", data)),
+    delete: (id: string) =>
+      apiCall<void>(`/api/workflows/${id}`, send("DELETE")),
+  },
+  credentials: {
+    create: (data: {
+      name: string
+      provider: ProviderId
+      projectId: string
+      config: Record<string, string>
+    }) => apiCall<CredentialItem>("/api/credentials", send("POST", data)),
+    update: (
+      id: string,
+      data: { name?: string; config?: Record<string, string> }
+    ) => apiCall<CredentialItem>(`/api/credentials/${id}`, send("PATCH", data)),
+    delete: (id: string) =>
+      apiCall<void>(`/api/credentials/${id}`, send("DELETE")),
+  },
+  executions: {
+    create: (data: { workflowId: string }) =>
+      apiCall<Execution>("/api/executions", send("POST", data)),
+    delete: (id: number) =>
+      apiCall<void>(`/api/executions/${id}`, send("DELETE")),
+  },
+}
+
+export function fetcher<T>(url: string): Promise<T> {
+  return apiCall<T>(url)
+}
+
+// Project and credential pickers need the complete list, including older items.
+export async function fetchAllPages<T>(url: string): Promise<T[]> {
+  const items: T[] = []
+  const [endpoint, query] = url.split("?")
+  const params = new URLSearchParams(query)
+  params.set("limit", "100")
+  while (true) {
+    params.set("offset", String(items.length))
+    const page = await fetcher<Page<T>>(`${endpoint}?${params}`)
+    items.push(...page.items)
+    if (!page.hasMore || !page.items.length) return items
+  }
+}
+
+export function revalidateApi(...prefixes: string[]) {
+  return mutate(
+    (key) =>
+      typeof key === "string" &&
+      prefixes.some((prefix) => key.startsWith(prefix))
+  )
+}
+
+export const credentialsKey = (projectId: string) =>
+  `/api/credentials?projectId=${encodeURIComponent(projectId)}`
+
+export const PROJECTS_KEY = "/api/projects?sort=name&order=asc"
+export const ANALYTICS_KEY = "/api/analytics"
+export const STARRED_WORKFLOWS_KEY =
+  "/api/workflows?sort=name&order=asc&starred=true"
+export const RECENT_WORKFLOWS_KEY =
+  "/api/workflows?limit=5&sort=updatedAt&order=desc"

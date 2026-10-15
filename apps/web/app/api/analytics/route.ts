@@ -1,144 +1,122 @@
-import { NextResponse } from "next/server";
-import { prisma } from "@n8n/db";
-import { isActiveStatus } from "@/lib/execution-ui";
-import {
-  getRequestUserId,
-  unauthorizedResponse,
-} from "@/lib/api-utils";
+import { NextResponse } from "next/server"
+import { prisma, type ExecutionStatus } from "@n8n/db"
+import { withRoute } from "@/lib/api-server"
 
-interface DailyStats {
-  date: string;
-  success: number;
-  error: number;
-  other: number;
-}
+const DAYS = 30
 
-interface WorkflowStats {
-  id: string;
-  name: string;
-  total: number;
-  success: number;
-}
+type DailyRow = { day: Date; status: ExecutionStatus; count: number }
+
+const dayKey = (date: Date) => date.toISOString().slice(0, 10)
 
 export async function GET(req: Request) {
-  try {
-    const userId = getRequestUserId(req);
+  return withRoute(req, "analytics", async (userId) => {
+    const where = { project: { userId } }
+    const since = new Date()
+    since.setUTCHours(0, 0, 0, 0)
+    since.setUTCDate(since.getUTCDate() - (DAYS - 1))
 
-    if (!userId) {
-      return unauthorizedResponse();
+    const [byStatus, duration, daily, byWorkflow, workflows] =
+      await Promise.all([
+        prisma.execution.groupBy({
+          by: ["status"],
+          where,
+          _count: { _all: true },
+        }),
+        prisma.execution.aggregate({
+          where: { ...where, durationMs: { not: null } },
+          _avg: { durationMs: true },
+        }),
+        prisma.$queryRaw<DailyRow[]>`
+          SELECT date_trunc('day', e."startedAt") AS day,
+                 e.status,
+                 count(*)::int AS count
+          FROM executions e
+          JOIN projects p ON p.id = e."projectId"
+          WHERE p."userId" = ${userId} AND e."startedAt" >= ${since}
+          GROUP BY 1, 2`,
+        prisma.execution.groupBy({
+          by: ["workflowId"],
+          where,
+          _count: { _all: true },
+          orderBy: { _count: { workflowId: "desc" } },
+          take: 5,
+        }),
+        prisma.workflow.groupBy({
+          by: ["isActive"],
+          where,
+          _count: { _all: true },
+        }),
+      ])
+
+    const count = (status: ExecutionStatus) =>
+      byStatus.find((row) => row.status === status)?._count._all ?? 0
+    const total = byStatus.reduce((sum, row) => sum + row._count._all, 0)
+    const successCount = count("SUCCESS")
+
+    const days = new Map(
+      Array.from({ length: DAYS }, (_, index) => {
+        const date = new Date(since)
+        date.setUTCDate(since.getUTCDate() + index)
+        const key = dayKey(date)
+        return [key, { date: key, success: 0, error: 0, other: 0 }]
+      })
+    )
+    for (const row of daily) {
+      const entry = days.get(dayKey(new Date(row.day)))
+      if (!entry) continue
+      if (row.status === "SUCCESS") entry.success += row.count
+      else if (row.status === "ERROR") entry.error += row.count
+      else entry.other += row.count
     }
 
-    const projects = await prisma.projects.findMany({
-      where: { userId },
-      select: { id: true },
-    });
-    const projectIds = projects.map((p) => p.id);
+    const topIds = byWorkflow.map((row) => row.workflowId)
+    const [names, successes] = topIds.length
+      ? await Promise.all([
+          prisma.workflow.findMany({
+            where: { id: { in: topIds } },
+            select: { id: true, name: true },
+          }),
+          prisma.execution.groupBy({
+            by: ["workflowId"],
+            where: { workflowId: { in: topIds }, status: "SUCCESS" },
+            _count: { _all: true },
+          }),
+        ])
+      : [[], []]
 
-    const [executions, workflows] = await Promise.all([
-      prisma.workflowExecutions.findMany({
-        where: { projectId: { in: projectIds } },
-        select: {
-          id: true,
-          status: true,
-          duration: true,
-          startedAt: true,
-          workflowId: true,
-        },
-        orderBy: { startedAt: "desc" },
-      }),
-      prisma.workflows.findMany({
-        where: { projectId: { in: projectIds } },
-        select: { id: true, name: true, isActive: true },
-      }),
-    ]);
-
-    const total = executions.length;
-    const successCount = executions.filter(
-      (e) => e.status === "SUCCESS",
-    ).length;
-    const errorCount = executions.filter((e) => e.status === "ERROR").length;
-    const pendingCount = executions.filter((e) => isActiveStatus(e.status))
-      .length;
-    const cancelledCount = executions.filter(
-      (e) => e.status === "CANCELLED",
-    ).length;
-
-    const completedExecutions = executions.filter((e) => e.duration != null);
-    const avgDuration =
-      completedExecutions.length > 0
-        ? Math.round(
-            completedExecutions.reduce((sum, e) => sum + (e.duration || 0), 0) /
-              completedExecutions.length,
-          )
-        : 0;
-
-    const dailyExecutions: Record<string, DailyStats> = {};
-    for (let i = 0; i < 30; i++) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const dateStr = date.toISOString().split("T")[0];
-      dailyExecutions[dateStr] = {
-        date: dateStr,
-        success: 0,
-        error: 0,
-        other: 0,
-      };
-    }
-
-    executions.forEach((e) => {
-      const dateStr = e.startedAt.toISOString().split("T")[0];
-      if (dailyExecutions[dateStr]) {
-        if (e.status === "SUCCESS") dailyExecutions[dateStr].success++;
-        else if (e.status === "ERROR") dailyExecutions[dateStr].error++;
-        else dailyExecutions[dateStr].other++;
+    const topWorkflows = byWorkflow.map((row) => {
+      const runs = row._count._all
+      const success =
+        successes.find((s) => s.workflowId === row.workflowId)?._count._all ?? 0
+      return {
+        id: row.workflowId,
+        name: names.find((w) => w.id === row.workflowId)?.name ?? "Unknown",
+        total: runs,
+        success,
+        successRate: runs > 0 ? Math.round((success / runs) * 100) : 0,
       }
-    });
+    })
 
-    const dailyData = Object.values(dailyExecutions).reverse();
-
-    const workflowCounts: Record<string, WorkflowStats> = {};
-    executions.forEach((e) => {
-      if (!workflowCounts[e.workflowId]) {
-        const wf = workflows.find((w) => w.id === e.workflowId);
-        workflowCounts[e.workflowId] = {
-          id: e.workflowId,
-          name: wf?.name || "Unknown",
-          total: 0,
-          success: 0,
-        };
-      }
-      workflowCounts[e.workflowId].total++;
-      if (e.status === "SUCCESS") workflowCounts[e.workflowId].success++;
-    });
-
-    const topWorkflows = Object.values(workflowCounts)
-      .sort((a, b) => b.total - a.total)
-      .slice(0, 5)
-      .map((w) => ({
-        ...w,
-        successRate: w.total > 0 ? Math.round((w.success / w.total) * 100) : 0,
-      }));
+    const totalWorkflows = workflows.reduce(
+      (sum, row) => sum + row._count._all,
+      0
+    )
 
     return NextResponse.json({
       stats: {
         total,
         successCount,
-        errorCount,
-        pendingCount,
-        cancelledCount,
-        avgDuration,
+        errorCount: count("ERROR"),
+        activeCount: count("PENDING") + count("RUNNING"),
+        skippedCount: count("SKIPPED"),
+        avgDurationMs: Math.round(duration._avg.durationMs ?? 0),
         successRate: total > 0 ? Math.round((successCount / total) * 100) : 0,
-        activeWorkflows: workflows.filter((w) => w.isActive).length,
-        totalWorkflows: workflows.length,
+        activeWorkflows:
+          workflows.find((row) => row.isActive)?._count._all ?? 0,
+        totalWorkflows,
       },
-      dailyData,
+      dailyData: Array.from(days.values()),
       topWorkflows,
-    });
-  } catch (error) {
-    console.error("Analytics error:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch analytics" },
-      { status: 500 },
-    );
-  }
+    })
+  })
 }

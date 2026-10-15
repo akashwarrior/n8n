@@ -1,41 +1,51 @@
-import type { NextRequest } from "next/server";
-import { prisma } from "@n8n/db";
-import { NextResponse } from "next/server";
-import { projectCreateSchema, parseBody } from "@/lib/validation";
-import { getPaginationOrderBy, withListRoute, withRoute } from "@/lib/api-utils";
+import type { NextRequest } from "next/server"
+import { NextResponse } from "next/server"
+import { prisma } from "@n8n/db"
+import {
+  createdResponse,
+  getPaginationOrderBy,
+  parseBody,
+  withListRoute,
+  withRoute,
+} from "@/lib/api-server"
+import { toPage } from "@/lib/pagination"
+import { projectCreateSchema } from "@/lib/validation"
 
 export async function GET(req: NextRequest) {
   return withListRoute(req, "project", async ({ userId, params }) => {
-    const { query, limit, skip } = params;
+    const { q, limit, offset } = params
 
-    const projects = await prisma.projects.findMany({
+    const projects = await prisma.project.findMany({
+      include: {
+        _count: { select: { workflows: true, credentials: true } },
+        workflows: {
+          select: { id: true },
+          orderBy: { updatedAt: "desc" },
+          take: 5,
+        },
+      },
       where: {
-        ...(query && { name: { contains: query, mode: "insensitive" } }),
+        ...(q && { name: { contains: q, mode: "insensitive" } }),
         userId,
       },
-      skip,
-      take: limit,
+      skip: offset,
+      take: limit + 1,
       orderBy: getPaginationOrderBy(params),
-    });
+    })
 
-    return NextResponse.json(projects);
-  });
+    return NextResponse.json(toPage(projects, limit))
+  })
 }
 
 export async function POST(req: NextRequest) {
-  const parsed = await parseBody(req, projectCreateSchema);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error }, { status: 400 });
-  }
+  return withRoute(req, "project", async (userId) => {
+    const body = await parseBody(req, projectCreateSchema)
+    if (!body.ok) return body.response
 
-  return withRoute(req, "project", "create", async (userId) => {
-    const project = await prisma.projects.create({
-      data: {
-        ...parsed.data,
-        userId: userId,
-      },
-    });
+    const project = await prisma.project.create({
+      data: { ...body.data, userId },
+    })
 
-    return NextResponse.json(project, { status: 201 });
-  });
+    return createdResponse(project, `/api/projects/${project.id}`)
+  })
 }

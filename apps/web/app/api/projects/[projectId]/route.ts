@@ -1,42 +1,51 @@
-import { projectUpdateSchema, parseBody } from "@/lib/validation";
-import { NextResponse } from "next/server";
-import { prisma } from "@n8n/db";
-import { withRoute } from "@/lib/api-utils";
+import { NextResponse } from "next/server"
+import { prisma } from "@n8n/db"
+import {
+  noContentResponse,
+  notFoundResponse,
+  parseBody,
+  withRoute,
+} from "@/lib/api-server"
+import { projectUpdateSchema } from "@/lib/validation"
 
-type ProjectIdParam = { params: Promise<{ projectId: string }> };
+type Params = { params: Promise<{ projectId: string }> }
 
-export async function PATCH(req: Request, { params }: ProjectIdParam) {
-  const parsed = await parseBody(req, projectUpdateSchema);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error }, { status: 400 });
-  }
+export async function GET(req: Request, { params }: Params) {
+  return withRoute(req, "project", async (userId) => {
+    const { projectId } = await params
 
-  return withRoute(req, "project", "update", async (userId) => {
-    const { projectId } = await params;
+    const project = await prisma.project.findUnique({
+      where: { id: projectId, userId },
+    })
 
-    const project = await prisma.projects.update({
-      where: {
-        id: projectId,
-        userId: userId,
-      },
-      data: parsed.data,
-    });
-
-    return NextResponse.json(project);
-  });
+    return project ? NextResponse.json(project) : notFoundResponse("Project")
+  })
 }
 
-export async function DELETE(req: Request, { params }: ProjectIdParam) {
-  return withRoute(req, "project", "delete", async (userId) => {
-    const { projectId } = await params;
+export async function PATCH(req: Request, { params }: Params) {
+  return withRoute(req, "project", async (userId) => {
+    const body = await parseBody(req, projectUpdateSchema)
+    if (!body.ok) return body.response
 
-    await prisma.projects.delete({
-      where: {
-        id: projectId,
-        userId: userId,
-      },
-    });
+    const { projectId } = await params
 
-    return NextResponse.json({ message: "Project deleted successfully" });
-  });
+    const project = await prisma.project.update({
+      where: { id: projectId, userId },
+      data: body.data,
+    })
+
+    return NextResponse.json(project)
+  })
+}
+
+export async function DELETE(req: Request, { params }: Params) {
+  return withRoute(req, "project", async (userId) => {
+    const { projectId } = await params
+
+    await prisma.project.delete({
+      where: { id: projectId, userId },
+    })
+
+    return noContentResponse()
+  })
 }

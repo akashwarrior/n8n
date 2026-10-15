@@ -1,77 +1,79 @@
+import { type NextRequest, NextResponse } from "next/server"
+import { encryptSecrets, prisma, type Prisma } from "@n8n/db"
 import {
-  credentialsCreateSchema,
-  parseBody,
-} from "@/lib/validation";
-import { prisma, type Prisma } from "@n8n/db";
-import { PROVIDERS } from "@n8n/actions";
-import type { ProviderType } from "@n8n/actions/types";
-import { type NextRequest, NextResponse } from "next/server";
+  isCredentialProviderId,
+  sanitizeCredentialConfig,
+  validateCredentialConfig,
+} from "@n8n/actions"
 import {
+  createdResponse,
   getPaginationOrderBy,
+  notFoundResponse,
+  parseBody,
   safeCredentialSelect,
   withListRoute,
   withRoute,
-} from "@/lib/api-utils";
-
-const providerTypes = new Set(PROVIDERS.map((provider) => provider.type));
-
-function isProviderType(type: string): type is ProviderType {
-  return providerTypes.has(type as ProviderType);
-}
+} from "@/lib/api-server"
+import { toPage } from "@/lib/pagination"
+import { credentialCreateSchema } from "@/lib/validation"
 
 export async function GET(req: NextRequest) {
-  const typeParam = req.nextUrl.searchParams.get("type");
-  if (typeParam && !isProviderType(typeParam)) {
-    return NextResponse.json(
-      { error: "Invalid credential type" },
-      { status: 400 },
-    );
-  }
-
   return withListRoute(req, "credential", async ({ userId, params }) => {
-    const { query, limit, skip } = params;
-    const projectId = req.nextUrl.searchParams.get("projectId");
+    const provider = req.nextUrl.searchParams.get("provider")
+    if (provider && !isCredentialProviderId(provider)) {
+      return NextResponse.json(
+        { error: "Invalid credential provider" },
+        { status: 400 }
+      )
+    }
 
-    const credentials = await prisma.credentials.findMany({
+    const { q, limit, offset } = params
+    const projectId = req.nextUrl.searchParams.get("projectId")
+
+    const credentials = await prisma.credential.findMany({
       where: {
-        ...(query && { name: { contains: query, mode: "insensitive" } }),
+        ...(q && { name: { contains: q, mode: "insensitive" } }),
         ...(projectId && { projectId }),
-        ...(typeParam && { type: typeParam }),
+        ...(provider && { provider }),
         project: { userId },
       },
-      skip,
-      take: limit,
+      skip: offset,
+      take: limit + 1,
       orderBy: getPaginationOrderBy(params),
       select: safeCredentialSelect,
-    });
+    })
 
-    return NextResponse.json(credentials);
-  });
+    return NextResponse.json(toPage(credentials, limit))
+  })
 }
 
 export async function POST(req: NextRequest) {
-  const parsed = await parseBody(req, credentialsCreateSchema);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error }, { status: 400 });
-  }
+  return withRoute(req, "credential", async (userId) => {
+    const body = await parseBody(req, credentialCreateSchema)
+    if (!body.ok) return body.response
 
-  return withRoute(req, "credential", "create", async (userId) => {
-    const { projectId, ...data } = parsed.data;
+    const { projectId, ...data } = body.data
+    const cleaned = sanitizeCredentialConfig(data.provider, data.config)
+    const configProblem = validateCredentialConfig(data.provider, cleaned)
+    if (configProblem) {
+      return NextResponse.json({ error: configProblem }, { status: 400 })
+    }
 
-    const credential = await prisma.credentials.create({
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, userId },
+      select: { id: true },
+    })
+    if (!project) return notFoundResponse("Project")
+
+    const credential = await prisma.credential.create({
       data: {
         ...data,
-        config: data.config as unknown as Prisma.InputJsonValue,
-        project: {
-          connect: {
-            id: projectId,
-            userId,
-          },
-        },
+        config: encryptSecrets(cleaned) as unknown as Prisma.InputJsonValue,
+        projectId: project.id,
       },
       select: safeCredentialSelect,
-    });
+    })
 
-    return NextResponse.json(credential, { status: 201 });
-  });
+    return createdResponse(credential, `/api/credentials/${credential.id}`)
+  })
 }
