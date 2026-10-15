@@ -1,80 +1,66 @@
-import { prisma } from "@n8n/db";
-import { createClient } from "redis";
-import type { WorkflowNode } from "@n8n/actions/types";
+import { prisma } from "@n8n/db"
+import type { WebhookResponsePayload } from "@n8n/actions"
+import { getRedis } from "./redis"
 
-export const EXECUTION_STREAM = process.env.EXECUTOR_STREAM || "executions";
+const EXECUTION_STREAM = process.env.EXECUTOR_STREAM || "executions"
 
 export class ExecutionQueueError extends Error {}
 
-export function toNodeExecutionCreateMany(nodes: WorkflowNode[]) {
-  return nodes.map((node) => ({
-    nodeId: node.id,
-    actionId: (node.data?.config?.actionId as string) || "",
-    nodeType: node.data?.provider || "",
-    nodeName: node.data?.label || "",
-  }));
-}
-
-export async function createExecutionWithNodes(opts: {
-  workflowId: string;
-  projectId: string;
-  nodes: WorkflowNode[];
+export async function createExecution(workflow: {
+  id: string
+  projectId: string
 }) {
-  return prisma.workflowExecutions.create({
-    data: {
-      workflowId: opts.workflowId,
-      projectId: opts.projectId,
-      nodeExecutions: {
-        createMany: {
-          data: toNodeExecutionCreateMany(opts.nodes),
-        },
-      },
-    },
-  });
+  return prisma.execution.create({
+    data: { workflowId: workflow.id, projectId: workflow.projectId },
+  })
 }
 
 export async function enqueueExecution(opts: {
-  executionId: number;
-  triggerNodeId: string;
-  triggerPayload?: string;
+  executionId: number
+  triggerPayload?: string
+  responseKey?: string
 }) {
-  const redis = createClient({
-    url: process.env.REDIS_URL || "redis://localhost:6379",
-  });
-
   try {
-    await redis.connect();
+    const redis = await getRedis()
     await redis.xAdd(EXECUTION_STREAM, "*", {
       executionId: String(opts.executionId),
-      triggerNodeId: opts.triggerNodeId,
       ...(opts.triggerPayload && { triggerPayload: opts.triggerPayload }),
-    });
+      ...(opts.responseKey && { responseKey: opts.responseKey }),
+    })
   } catch (error) {
-    await markExecutionQueueFailed(opts.executionId);
+    await markExecutionQueueFailed(opts.executionId)
     throw new ExecutionQueueError(
-      "Failed to queue execution. Make sure Redis is running and the executor process is up.",
-      { cause: error },
-    );
+      "The execution queue is unavailable. Check that Redis and the executor are running.",
+      { cause: error }
+    )
+  }
+}
+
+export async function waitForWebhookResponse(
+  responseKey: string,
+  timeoutSeconds = 25
+): Promise<WebhookResponsePayload | null> {
+  const redis = await getRedis()
+  const blocker = redis.duplicate()
+  blocker.on("error", () => {})
+  try {
+    await blocker.connect()
+    const entry = await blocker.blPop(responseKey, timeoutSeconds)
+    if (!entry) return null
+    return JSON.parse(entry.element) as WebhookResponsePayload
+  } catch {
+    return null
   } finally {
-    await redis.close().catch(() => {});
+    await blocker.del(responseKey).catch(() => {})
+    await blocker.quit().catch(() => {})
   }
 }
 
 async function markExecutionQueueFailed(executionId: number) {
-  await prisma.workflowExecutions
+  await prisma.execution
     .update({
       where: { id: executionId },
       data: { status: "ERROR", completedAt: new Date() },
     })
-    .catch(() => {});
-  await prisma.nodeExecutions
-    .updateMany({
-      where: { executionId },
-      data: {
-        status: "ERROR",
-        error: "Failed to queue execution (is the executor/Redis running?)",
-        completedAt: new Date(),
-      },
-    })
-    .catch(() => {});
+    .catch(() => {})
 }

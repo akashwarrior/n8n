@@ -1,123 +1,93 @@
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
-import { prisma } from "@n8n/db";
-import { PROVIDER_TYPES } from "@n8n/actions";
-import type { WorkflowNode } from "@n8n/actions/types";
+import type { NextRequest } from "next/server"
+import { NextResponse } from "next/server"
+import { ExecutionStatus, prisma } from "@n8n/db"
+import {
+  getRunProblem,
+  notFoundResponse,
+  parseBody,
+  withListRoute,
+  withRoute,
+} from "@/lib/api-server"
 import {
   ExecutionQueueError,
-  createExecutionWithNodes,
+  createExecution,
   enqueueExecution,
-} from "@/lib/execution-queue";
-import { executionCreateSchema, parseBody } from "@/lib/validation";
-import { withListRoute, withRoute } from "@/lib/api-utils";
+} from "@/lib/execution-queue"
+import { toPage } from "@/lib/pagination"
+import { executionCreateSchema } from "@/lib/validation"
 
 export async function GET(req: NextRequest) {
   return withListRoute(req, "execution", async ({ userId, params }) => {
-    const { query, limit, skip } = params;
-    const projectId = req.nextUrl.searchParams.get("projectId");
-    const workflowId = req.nextUrl.searchParams.get("workflowId");
+    const { q, limit, offset, sort, order } = params
+    const projectId = req.nextUrl.searchParams.get("projectId")
+    const workflowId = req.nextUrl.searchParams.get("workflowId")
+    const statusParam = req.nextUrl.searchParams.get("status")
+    const status = Object.values(ExecutionStatus).find(
+      (value) => value === statusParam
+    )
+    if (statusParam && !status) {
+      return NextResponse.json(
+        { error: "Invalid execution status" },
+        { status: 400 }
+      )
+    }
+    const orderBy =
+      sort === "name"
+        ? { workflow: { name: order } }
+        : sort === "updatedAt"
+          ? { completedAt: order }
+          : sort === "durationMs"
+            ? { durationMs: { sort: order, nulls: "last" as const } }
+            : { startedAt: order }
 
-    const executions = await prisma.workflowExecutions.findMany({
+    const executions = await prisma.execution.findMany({
       where: {
-        ...(query && {
-          workflow: { name: { contains: query, mode: "insensitive" } },
+        ...(q && {
+          workflow: { name: { contains: q, mode: "insensitive" } },
         }),
         ...(projectId && { projectId }),
         ...(workflowId && { workflowId }),
+        ...(status && { status }),
         project: { userId },
       },
       include: {
         workflow: { select: { name: true } },
-        nodeExecutions: true,
+        project: { select: { name: true } },
       },
-      orderBy: { startedAt: "desc" },
-      skip,
-      take: limit,
-    });
+      orderBy: [orderBy, { id: order }],
+      skip: offset,
+      take: limit + 1,
+    })
 
-    return NextResponse.json(executions);
-  });
+    return NextResponse.json(toPage(executions, limit))
+  })
 }
 
 export async function POST(req: NextRequest) {
-  const parsed = await parseBody(req, executionCreateSchema);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error }, { status: 400 });
-  }
+  return withRoute(req, "execution", async (userId) => {
+    const body = await parseBody(req, executionCreateSchema)
+    if (!body.ok) return body.response
 
-  return withRoute(req, "execution", "create", async (userId) => {
+    const workflow = await prisma.workflow.findFirst({
+      where: { id: body.data.workflowId, project: { userId } },
+    })
+    if (!workflow) return notFoundResponse("Workflow")
+
+    const problem = await getRunProblem(workflow)
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 })
+
     try {
-      const { projectId, workflowId, triggerNodeId } = parsed.data;
-
-      const workflow = await prisma.workflows.findFirst({
-        where: {
-          id: workflowId,
-          projectId,
-          project: { userId },
-        },
-      });
-
-      if (!workflow) {
-        return NextResponse.json(
-          { error: "Workflow not found" },
-          { status: 404 },
-        );
-      }
-
-      const nodes = (workflow.nodes as WorkflowNode[]) || [];
-      const triggerNode = nodes.find((n) => n.id === triggerNodeId);
-      if (!triggerNode || triggerNode.data?.provider !== PROVIDER_TYPES.TRIGGERS) {
-        return NextResponse.json(
-          { error: "Invalid trigger node" },
-          { status: 400 },
-        );
-      }
-
-      const execution = await createExecutionWithNodes({
-        workflowId,
-        projectId,
-        nodes,
-      });
-
-      await enqueueExecution({
-        executionId: execution.id,
-        triggerNodeId,
-      });
-
-      return NextResponse.json(execution);
+      const execution = await createExecution(workflow)
+      await enqueueExecution({ executionId: execution.id })
+      return NextResponse.json(execution, {
+        status: 202,
+        headers: { Location: `/api/executions/${execution.id}` },
+      })
     } catch (error) {
       if (error instanceof ExecutionQueueError) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ error: error.message }, { status: 503 })
       }
-      throw error;
+      throw error
     }
-  });
-}
-
-export async function DELETE(req: NextRequest) {
-  const searchParams = req.nextUrl.searchParams;
-  const projectId = searchParams.get("projectId");
-  const workflowId = searchParams.get("workflowId");
-
-  if (!workflowId && !projectId) {
-    return NextResponse.json(
-      { error: "Project or workflow id is required" },
-      { status: 400 },
-    );
-  }
-
-  return withRoute(req, "execution", "delete", async (userId) => {
-    const executions = await prisma.workflowExecutions.deleteMany({
-      where: {
-        ...(projectId && { projectId }),
-        ...(workflowId && { workflowId }),
-        project: { userId },
-      },
-    });
-
-    return NextResponse.json({
-      success: true,
-      deletedCount: executions.count,
-    });
-  });
+  })
 }
