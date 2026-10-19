@@ -1,16 +1,28 @@
-import { SectionProject } from "@/components/section-project";
-import { SectionCards } from "@/components/section-cards";
-import { SiteHeader } from "@/components/site-header";
+import type { Metadata } from "next"
+import { getSession } from "@/lib/session"
+import { site } from "@/lib/site"
+import Landing from "../landing/page"
+import { Overview } from "@/components/overview/overview"
+import { AppShell } from "@/components/shell/app-shell"
 
-export default function Page() {
+export async function generateMetadata(): Promise<Metadata> {
+  const session = await getSession()
+  if (!session?.user) {
+    return { title: { absolute: `${site.name} — ${site.tagline}` } }
+  }
+  return { title: "Overview" }
+}
+
+export default async function HomePage() {
+  const session = await getSession()
+
+  if (!session?.user) {
+    return <Landing />
+  }
+
   return (
-    <div className="flex flex-col items-center justify-center p-6 lg:p-10 gap-8 md:gap-10 w-full max-w-7xl">
-      <SiteHeader
-        title="Overview"
-        description="Workflows, credentials and executions"
-      />
-      <SectionCards />
-      <SectionProject />
-    </div>
-  );
+    <AppShell user={session.user}>
+      <Overview name={session.user.name.trim().split(/\s+/)[0] || "there"} />
+    </AppShell>
+  )
 }
