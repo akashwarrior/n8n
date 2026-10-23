@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { getSession } from "@/lib/session"
 import { site } from "@/lib/site"
-import Landing from "../landing/page"
+import { Landing } from "@/components/landing/landing"
 import { Overview } from "@/components/overview/overview"
 import { AppShell } from "@/components/shell/app-shell"
 
