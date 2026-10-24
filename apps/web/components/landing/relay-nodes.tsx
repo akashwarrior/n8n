@@ -1,4 +1,4 @@
-const ink = "var(--art-ink)"
+const ink = "var(--art-outline)"
 
 export function Alarm() {
   return (

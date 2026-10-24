@@ -47,7 +47,9 @@
   --tint-lilac: oklch(0.918 0.042 300.8);
   --tint-red: oklch(0.928 0.037 15.8);
 
-  --art-ink: oklch(0.205 0 0);
+  /* Outlines on pastel artwork stay dark. Ink on the page follows the theme. */
+  --art-outline: oklch(0.205 0 0);
+  --art-ink: var(--art-outline);
   --art-paper: oklch(1 0 0);
   --art-coral: oklch(0.682 0.21 35.5);
   --art-lavender: oklch(0.773 0.117 279);

@@ -84,7 +84,7 @@ const NODE_LAYOUT = [
   "bg-tint-green [grid-area:1/3/3/4] @max-[690px]:[grid-area:3/1/4/-1]",
   "bg-tint-lilac [grid-area:1/5/3/6] @max-[690px]:[grid-area:5/1/6/-1]",
   "bg-tint-lavender [grid-area:1/7] @max-[690px]:[grid-area:7/1/8/3]",
-  "bg-secondary [grid-area:2/7] @max-[690px]:[grid-area:7/3/8/5]",
+  "bg-secondary text-secondary-foreground [grid-area:2/7] @max-[690px]:[grid-area:7/3/8/5]",
 ]
 const EDGE_LAYOUT = [
   "[grid-area:1/2/3/3] @max-[690px]:[grid-area:2/1/3/-1] @max-[690px]:w-6 @max-[690px]:justify-self-center @max-[690px]:rotate-90",
@@ -129,7 +129,7 @@ function Connection({ index, digest }: { index: number; digest: Digest }) {
         <span
           className={cn(
             "absolute top-1/2 left-1/2 -translate-1/2 rounded-full px-2.5 py-0.5 text-xs font-medium text-tint-foreground",
-            used ? "bg-tint-green" : "bg-muted text-muted-foreground"
+            used ? "bg-tint-green" : "bg-muted text-foreground/70"
           )}
         >
           {index === 2 ? "Yes" : "No"}
@@ -174,7 +174,7 @@ function Runs({ digest }: { digest: Digest }) {
               <ItemContent>
                 <ItemTitle>Run #{index + 1}</ItemTitle>
               </ItemContent>
-              <ItemDescription>
+              <ItemDescription className="text-foreground/70">
                 {runs[index] ? "0 orders" : "12 orders"}
               </ItemDescription>
             </Item>
@@ -321,10 +321,10 @@ export function DigestCanvas({ digest }: { digest: Digest }) {
                       ? "@max-[690px]:w-[min(84%,238px)] @max-[690px]:flex-row @max-[690px]:justify-start @max-[690px]:gap-3.75 @max-[690px]:px-4.5 @max-[690px]:text-left"
                       : "@max-[690px]:w-[94%]",
                     NODE_LAYOUT[index],
-                    skipped && "bg-muted text-muted-foreground",
+                    skipped && "bg-muted text-foreground/70",
                     active === index &&
                       running &&
-                      "bg-tint-green outline-success"
+                      "bg-tint-green text-tint-foreground outline-success"
                   )}
                 >
                   {index > 0 && (
@@ -355,7 +355,7 @@ export function DigestCanvas({ digest }: { digest: Digest }) {
                   )}
                   <span>
                     <strong className="block font-semibold">{label}</strong>
-                    <small className="mt-0.5 block text-[13px] tracking-[-0.01em] opacity-70 @max-[975px]:text-xs">
+                    <small className="mt-0.5 block text-[13px] tracking-[-0.01em] @max-[975px]:text-xs">
                       {caption}
                     </small>
                   </span>
@@ -394,7 +394,7 @@ export function DigestCanvas({ digest }: { digest: Digest }) {
         ) : (
           <>
             <strong className="flex items-center gap-2.5 text-base font-medium tracking-[-0.025em] @max-[780px]:col-span-full @max-[690px]:mb-1 @max-[690px]:text-[15px]">
-              <span className="rounded-lg bg-secondary px-2 py-1 font-mono text-[13px]">
+              <span className="rounded-lg bg-secondary px-2 py-1 font-mono text-[13px] text-secondary-foreground">
                 0{Math.min(active + 1, 4)}
               </span>
               {current.label}

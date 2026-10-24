@@ -37,7 +37,7 @@ export function Questions() {
     <Accordion className="rounded-none border-none">
       {QUESTIONS.map(([question, answer]) => (
         <AccordionItem key={question} value={question} className="border-b">
-          <AccordionTrigger className="items-center py-6 text-[clamp(1.05rem,1.6vw,1.4rem)] leading-snug tracking-[-0.02em] hover:no-underline hover:opacity-70">
+          <AccordionTrigger className="items-center py-6 text-[clamp(1.05rem,1.6vw,1.4rem)] leading-snug tracking-[-0.02em] underline-offset-4 hover:no-underline hover:opacity-70 focus-visible:underline">
             {question}
           </AccordionTrigger>
           <AccordionContent className="px-0 pr-8 text-base leading-relaxed text-pretty text-muted-foreground">

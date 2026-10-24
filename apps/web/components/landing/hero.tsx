@@ -52,7 +52,7 @@ function Machine({ printing, done }: { printing: boolean; done: boolean }) {
         </clipPath>
       </defs>
       <g
-        stroke="var(--art-ink)"
+        stroke="var(--art-outline)"
         strokeWidth="3.6"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -63,9 +63,9 @@ function Machine({ printing, done }: { printing: boolean; done: boolean }) {
           rx="274"
           ry="26"
           stroke="none"
-          fill="var(--art-ink)"
+          className="fill-art-ink dark:fill-[color-mix(in_oklch,var(--art-outline),black_65%)]"
         />
-        <g fill="none">
+        <g fill="none" stroke="var(--art-ink)">
           <path d="M492 414C607 431 651 322 594 297S542 378 611 348" />
           <path d="M542 393C588 421 608 387 613 381" />
           <path d="M96 275Q33 296 46 372L52 391" strokeWidth="9" />
@@ -91,7 +91,7 @@ function Machine({ printing, done }: { printing: boolean; done: boolean }) {
           fill="var(--tint-green)"
         />
         <path d="M65 432H92M65 445H92M65 458H92M65 471H92" />
-        <path d="M514 423V252" strokeWidth="11" />
+        <path d="M514 423V252" stroke="var(--art-ink)" strokeWidth="11" />
         <path
           fill="var(--art-pink)"
           d="M482 250V210Q482 188 514 188T546 210V250Z"
@@ -102,10 +102,11 @@ function Machine({ printing, done }: { printing: boolean; done: boolean }) {
           width="78"
           height="18"
           rx="8"
-          fill="var(--art-pupil)"
+          className="fill-art-pupil dark:fill-art-lavender"
         />
         <path
           className="opacity-25 group-data-[printing=true]/press:opacity-100 motion-safe:group-data-[printing=true]/press:animate-flash"
+          stroke="var(--art-ink)"
           fill="none"
           d="M510 165V141M545 178L563 159M565 208H589"
         />
@@ -141,7 +142,7 @@ function Machine({ printing, done }: { printing: boolean; done: boolean }) {
           width="282"
           height="19"
           rx="9"
-          fill="var(--art-ink)"
+          fill="var(--art-outline)"
         />
         <g clipPath="url(#receipt-slot)">
           <g className="motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-data-[printing=true]/press:translate-y-[177px]">
@@ -262,6 +263,7 @@ function Machine({ printing, done }: { printing: boolean; done: boolean }) {
         </g>
         <path
           d="M32 208L11 199M46 172L29 156M74 145L69 122M489 74L504 38M507 98L547 88"
+          stroke="var(--art-ink)"
           fill="none"
         />
         <path

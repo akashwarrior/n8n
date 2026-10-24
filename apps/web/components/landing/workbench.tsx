@@ -139,7 +139,7 @@ export function Workbench({
             onNodeClick={(_, node) => {
               if (!running) setStep(Number(node.id))
             }}
-            className="[&_.react-flow__node]:cursor-pointer"
+            className="[&_.react-flow\_\_attribution_a]:text-foreground/70 [&_.react-flow\_\_node]:cursor-pointer"
           >
             <Background gap={18} size={1} />
           </ReactFlow>
@@ -168,7 +168,7 @@ export function Workbench({
             >
               <ActionTile {...action} size="sm" />
               {action.label}
-              <span className="ml-auto flex min-w-0 items-center gap-2 truncate font-mono text-[11px] text-muted-foreground">
+              <span className="ml-auto flex min-w-0 items-center gap-2 truncate font-mono text-[11px] text-foreground/70">
                 {logs
                   ? progress === i
                     ? "Running"
