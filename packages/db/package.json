@@ -1,19 +1,27 @@
 {
-  "name": "db",
-  "module": "src/index.ts",
+  "name": "@n8n/db",
+  "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
-    "generate": "bunx prisma generate",
-    "migrate": "bunx prisma migreate dev"
-  },
-  "devDependencies": {
-    "@types/bun": "latest",
-    "prisma": "^6.16.1"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "test": "bun test",
+    "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@prisma/client": "6.16.1"
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "dotenv": "^17.4.2"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@types/bun": "catalog:",
+    "prisma": "^7.10.1",
+    "typescript": "catalog:"
   }
 }

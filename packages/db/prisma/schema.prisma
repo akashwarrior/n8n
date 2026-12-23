@@ -1,89 +1,167 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
   output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model User {
-  id           String        @id @default(uuid())
-  email        String        @unique
-  userName     String
-  passowrd     String
-  lastActiveAt DateTime      @updatedAt
-  
-  // relations
-  workFlows    WorkFlow[]
-  credentials  Credentials[]
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  projects      Project[]
+
+  @@map("users")
 }
 
-model WorkFlow {
-  id          String       @id @default(uuid())
-  title       String
-  enabled     Boolean
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // relations
-  nodes       Node[]
-  connections Connection[]
-
-  userId      String
-  User        User         @relation(fields: [userId], references: [id])
+  @@index([userId])
+  @@map("sessions")
 }
 
-model Node {
-  id         String   @id @default(uuid())
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
-  posX       Int
-  posY       Int
-  data       Json
-
-  // relations
-  workFlowId String
-  WorkFlow   WorkFlow @relation(fields: [workFlowId], references: [id])
+  @@index([userId])
+  @@map("accounts")
 }
 
-model Connection {
-  id         String   @id @default(uuid())
-  source     String
-  target     String
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
-  // relations
-  workFlowId String
-  WorkFlow   WorkFlow @relation(fields: [workFlowId], references: [id])
+  @@index([identifier])
+  @@map("verifications")
 }
 
-enum HTTP_METHOD {
-  GET
-  PUT
-  POST
-  DELETE
+model Project {
+  id          String       @id @default(nanoid())
+  name        String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  workflows   Workflow[]
+  credentials Credential[]
+  executions  Execution[]
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("projects")
 }
 
-model Webhook {
-  id     String      @id @default(uuid())
-  title  String
-  method HTTP_METHOD
-  path   String
-  header String
-  secret String
+model Workflow {
+  id         String      @id @default(nanoid())
+  name       String
+  nodes      Json
+  edges      Json
+  isActive   Boolean     @default(false)
+  starred    Boolean     @default(false)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  executions Execution[]
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("workflows")
 }
 
-model Credentials {
-  id       String @id @default(uuid())
-  title    String
-  platform String
-  data     Json
+model Credential {
+  id        String   @id @default(nanoid())
+  name      String
+  provider  String
+  config    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  // relations
-  userId   String
-  User     User   @relation(fields: [userId], references: [id])
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("credentials")
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  ERROR
+  SKIPPED
+}
+
+model Execution {
+  id          Int             @id @default(autoincrement())
+  status      ExecutionStatus @default(PENDING)
+  durationMs  Int?
+  startedAt   DateTime        @default(now())
+  completedAt DateTime?
+  steps       NodeExecution[]
+
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, startedAt])
+  @@index([workflowId, startedAt])
+  @@index([status])
+  @@map("executions")
+}
+
+model NodeExecution {
+  id          Int             @id @default(autoincrement())
+  nodeId      String
+  label       String?
+  provider    String
+  actionId    String?
+  status      ExecutionStatus @default(PENDING)
+  input       Json?
+  output      Json?
+  error       String?
+  durationMs  Int?
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  executionId Int
+  execution   Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+
+  @@unique([executionId, nodeId])
+  @@map("node_executions")
 }

@@ -1,0 +1,28 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+catalog:
+  "@types/bun": 1.4.5
+  "@types/node": ^24.10.1
+  redis: ^5.12.2
+  typescript: ^5.9.3
+  zod: ^4.6.7
+
+allowBuilds:
+  "@prisma/engines": true
+  prisma: true
+  sharp: true
+  unrs-resolver: true
+
+# Patched versions of vulnerable transitive dependencies.
+overrides:
+  "@humanfs/node@<0.16.8": 0.16.8
+  cross-spawn@<7.1.1: 7.1.2
+  effect@<3.22.1: 3.22.5
+  flatted@<=3.4.1: 3.6.1
+  minimatch@>=7.0.0 <=11.0.7: 11.0.12
+  picomatch@<2.3.2: 2.3.2
+  semver@>=6.0.0 <6.3.2: 6.3.2
+  semver@>=7.0.0 <7.8.6: 7.8.6
+  source-map-js@<1.2.2: 1.2.2

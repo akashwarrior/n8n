@@ -1,25 +1,24 @@
 {
-  "name": "n8n-io",
+  "name": "n8n",
   "private": true,
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "dev:web": "turbo run dev --filter=./apps/web",
+    "start": "turbo run start --ui=stream",
     "lint": "turbo run lint",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "check-types": "turbo run check-types"
+    "check-types": "turbo run check-types",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "db:deploy": "pnpm --filter @n8n/db db:deploy"
   },
   "devDependencies": {
-    "prettier": "^3.6.2",
-    "turbo": "^2.5.6",
-    "typescript": "5.9.2"
+    "prettier": "^3.10.1",
+    "turbo": "^2.11.14",
+    "typescript": "catalog:",
+    "prettier-plugin-tailwindcss": "^0.8.1"
   },
+  "packageManager": "pnpm@11.25.0",
   "engines": {
-    "node": ">=18"
-  },
-  "packageManager": "bun@1.2.21",
-  "workspaces": [
-    "apps/*",
-    "packages/*"
-  ]
+    "node": ">=24"
+  }
 }

@@ -1,0 +1,308 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@xyflow/react/dist/style.css" layer(base);
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens. Every color in the app comes from here: neutral greys for
+ * surfaces and text, a lavender accent, pastel tints for steps and cards, and
+ * the illustration palette. Components only use the Tailwind utilities that
+ * @theme maps these to (bg-tint-pink, text-success, fill-art-coral, ...).
+ */
+:root {
+  --radius: 0.625rem;
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --surface: oklch(0.985 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.858 0.071 279.5);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.941 0.028 279.4);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.487 0.16 18.7);
+  --success: oklch(0.489 0.089 168.8);
+  --warning: oklch(0.819 0.15 80.8);
+  --info: oklch(0.645 0.169 282.1);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.645 0.169 282.1);
+
+  --tint-foreground: oklch(0.205 0 0);
+  --tint-surface: oklch(1 0 0 / 85%);
+  --tint-lavender: oklch(0.924 0.037 279);
+  --tint-pink: oklch(0.932 0.041 350.4);
+  --tint-green: oklch(0.937 0.069 128.9);
+  --tint-blue: oklch(0.937 0.034 239.8);
+  --tint-peach: oklch(0.924 0.049 60.1);
+  --tint-lilac: oklch(0.918 0.042 300.8);
+  --tint-red: oklch(0.928 0.037 15.8);
+
+  /* Outlines on pastel artwork stay dark. Ink on the page follows the theme. */
+  --art-outline: oklch(0.205 0 0);
+  --art-ink: var(--art-outline);
+  --art-paper: oklch(1 0 0);
+  --art-coral: oklch(0.682 0.21 35.5);
+  --art-lavender: oklch(0.773 0.117 279);
+  --art-green: oklch(0.655 0.141 158.8);
+  --art-purple: oklch(0.693 0.155 300.2);
+  --art-pink: oklch(0.769 0.154 356);
+  --art-blue: oklch(0.563 0.227 266.5);
+  --art-sky: oklch(0.838 0.1 221.2);
+  --art-yellow: oklch(0.88 0.15 95);
+  --art-orange: oklch(0.79 0.17 66);
+  --art-cream: oklch(0.995 0.012 100);
+  --art-eye: oklch(1 0 0);
+  --art-pupil: oklch(0.2 0.02 295);
+
+  --chart-1: oklch(0.858 0.071 279.5);
+  --chart-2: oklch(0.205 0 0);
+  --chart-3: oklch(0.723 0.155 28.1);
+  --chart-4: oklch(0.819 0.15 80.8);
+  --chart-5: oklch(0.489 0.089 168.8);
+
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.95 0 0);
+  --sidebar-accent-foreground: oklch(0.145 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.645 0.169 282.1);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --surface: oklch(0.18 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.902 0.048 280.2);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.45 0.09 279.5);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.336 0.03 295.5);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.788 0.124 15.9);
+  --success: oklch(0.797 0.102 166.1);
+  --warning: oklch(0.83 0.14 80.8);
+  --info: oklch(0.75 0.12 282);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.75 0.12 282);
+
+  --tint-lavender: oklch(0.86 0.05 279);
+  --tint-pink: oklch(0.86 0.055 350.4);
+  --tint-green: oklch(0.87 0.08 128.9);
+  --tint-blue: oklch(0.87 0.045 239.8);
+  --tint-peach: oklch(0.86 0.06 60.1);
+  --tint-lilac: oklch(0.85 0.055 300.8);
+  --tint-red: oklch(0.85 0.05 15.8);
+
+  --art-ink: oklch(0.985 0 0);
+  --art-paper: oklch(0.205 0 0);
+
+  --chart-1: oklch(0.45 0.09 279.5);
+  --chart-2: oklch(0.902 0.048 280.2);
+
+  --sidebar: oklch(0.145 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.902 0.048 280.2);
+  --sidebar-primary-foreground: oklch(0.205 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.75 0.12 282);
+}
+
+@theme inline {
+  --font-sans: var(--font-matter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-serif: "Times New Roman", Times, ui-serif, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --text-hero: clamp(2.75rem, 7.1vw, 6.5rem);
+  --text-hero--line-height: 0.99;
+  --text-hero--letter-spacing: -0.065em;
+  --text-display: clamp(2rem, 3.65vw, 3.75rem);
+  --text-display--line-height: 1.06;
+  --text-display--letter-spacing: -0.06em;
+  --text-title: 1.4375rem;
+  --text-title--line-height: 1.18;
+  --text-title--letter-spacing: -0.04em;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-tint-foreground: var(--tint-foreground);
+  --color-tint-surface: var(--tint-surface);
+  --color-tint-lavender: var(--tint-lavender);
+  --color-tint-pink: var(--tint-pink);
+  --color-tint-green: var(--tint-green);
+  --color-tint-blue: var(--tint-blue);
+  --color-tint-peach: var(--tint-peach);
+  --color-tint-lilac: var(--tint-lilac);
+  --color-tint-red: var(--tint-red);
+  --color-art-ink: var(--art-ink);
+  --color-art-paper: var(--art-paper);
+  --color-art-coral: var(--art-coral);
+  --color-art-lavender: var(--art-lavender);
+  --color-art-green: var(--art-green);
+  --color-art-purple: var(--art-purple);
+  --color-art-pink: var(--art-pink);
+  --color-art-blue: var(--art-blue);
+  --color-art-sky: var(--art-sky);
+  --color-art-yellow: var(--art-yellow);
+  --color-art-orange: var(--art-orange);
+  --color-art-cream: var(--art-cream);
+  --color-art-eye: var(--art-eye);
+  --color-art-pupil: var(--art-pupil);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --animate-float: float 3.5s ease-in-out infinite;
+  --animate-blink: blink 5s infinite;
+  --animate-spin-once: spin 1.3s linear;
+  --animate-flash: flash 0.38s steps(2) infinite;
+  --animate-dash: dash 0.6s linear infinite;
+
+  @keyframes float {
+    50% {
+      transform: translateY(-9px) rotate(3deg);
+    }
+  }
+  @keyframes blink {
+    0%,
+    46%,
+    50%,
+    100% {
+      transform: scaleY(1);
+    }
+    48% {
+      transform: scaleY(0.07);
+    }
+  }
+  @keyframes flash {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes dash {
+    to {
+      stroke-dashoffset: -12;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  html {
+    @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-background tracking-[-0.013em] text-foreground antialiased;
+  }
+  :is(h1, h2, h3) {
+    @apply font-heading font-medium;
+  }
+  /* Headings set one or two words in an italic serif. */
+  :is(h1, h2, h3) em {
+    @apply font-serif tracking-[-0.065em] italic;
+    font-size: 1.07em;
+    line-height: 1;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* React Flow reads its colors from these variables. */
+.react-flow {
+  --xy-background-color: var(--surface);
+  --xy-background-pattern-color: var(--border);
+  --xy-edge-stroke: color-mix(in oklch, var(--foreground) 45%, transparent);
+  --xy-edge-stroke-selected: var(--info);
+  --xy-edge-stroke-width: 1.75;
+  --xy-connectionline-stroke: var(--info);
+  --xy-connectionline-stroke-width: 1.75;
+  --xy-handle-background-color: var(--xy-edge-stroke);
+  --xy-handle-border-color: var(--surface);
+  --xy-selection-background-color: color-mix(
+    in oklch,
+    var(--info) 6%,
+    transparent
+  );
+  --xy-selection-border: 1px solid
+    color-mix(in oklch, var(--info) 50%, transparent);
+  --xy-attribution-background-color: transparent;
+}
+
+.react-flow__edge-path {
+  stroke-linecap: round;
+  transition: stroke 120ms;
+}
+.react-flow__edge.selectable:hover .react-flow__edge-path {
+  stroke: var(--xy-edge-stroke-selected);
+}
+.react-flow__edge.running .react-flow__edge-path {
+  stroke: var(--info);
+  stroke-dasharray: 6;
+  animation: var(--animate-dash);
+}

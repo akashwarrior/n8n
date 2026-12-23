@@ -1,135 +1,138 @@
-# Turborepo starter
+# n8n
 
-This Turborepo starter is maintained by the Turborepo core team.
-
-## Using this example
-
-Run the following command:
-
-```sh
-npx create-turbo@latest
-```
-
-## What's inside?
-
-This Turborepo includes the following packages/apps:
-
-### Apps and Packages
-
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
-
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
+A visual workflow automation platform. Wire triggers, authenticated HTTP
+requests, branching logic, data transforms, loops, delays, AI prompts, webhook
+responses, and email together on a canvas, then inspect exactly what each step
+received and returned.
 
 ```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build
-yarn dlx turbo build
-pnpm exec turbo build
+apps/
+  web/        Next.js 16 app: UI, REST API, auth, webhooks, AI drafting
+  executor/   Bun worker: consumes the Redis queue and runs workflow graphs
+packages/
+  actions/    Step definitions and runtime executors (triggers, core logic, AI, Resend)
+  db/         Prisma schema, migrations and client (PostgreSQL)
 ```
 
-You can build a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
+| Layer     | Technology                                                                       |
+| --------- | -------------------------------------------------------------------------------- |
+| Frontend  | Next.js 16, React 19, Tailwind CSS 4, shadcn/ui (Base UI), React Flow, Jotai, SWR |
+| Auth      | Better Auth (email + password, optional Google)                                  |
+| Data      | PostgreSQL via Prisma 7, Redis streams for the queue                             |
+| AI        | Gemini drafting + OpenAI / Anthropic / Gemini workflow AI steps                  |
+| Tooling   | pnpm workspaces, Turborepo, Bun (executor and tests)                             |
 
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo build --filter=docs
+## Local development
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo build --filter=docs
-yarn exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-```
+Requirements: Node.js 24+, pnpm 11, Bun 1.3+, PostgreSQL and Redis.
 
-### Develop
+```bash
+pnpm install
 
-To develop all apps and packages, run the following command:
+cp packages/db/.env.example packages/db/.env
+cp apps/web/.env.example    apps/web/.env.local
+cp apps/executor/.env.example apps/executor/.env
+# Fill in DATABASE_URL, BETTER_AUTH_SECRET and CREDENTIALS_ENCRYPTION_KEY.
+# The encryption key must be identical for web and executor.
 
-```
-cd my-turborepo
+createdb n8n                       # or create the database another way
+pnpm --filter @n8n/db db:migrate   # applies migrations, generates the client
 
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev
-yarn exec turbo dev
-pnpm exec turbo dev
-```
-
-You can develop a specific package by using a [filter](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters):
-
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo dev --filter=web
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo dev --filter=web
-yarn exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
+pnpm dev                           # web on :3000, executor in the background
 ```
 
-### Remote Caching
+## Deploy
 
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
+The web app and the executor are separate processes that share one PostgreSQL
+database and one Redis instance. You need Node.js 24+, pnpm 11, Bun 1.3+,
+PostgreSQL and Redis on the host.
 
-Turborepo can use a technique known as [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-```
-cd my-turborepo
-
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo login
-
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo login
-yarn exec turbo login
-pnpm exec turbo login
+```bash
+pnpm install
+# Fill in packages/db/.env, apps/web/.env and apps/executor/.env (see the
+# .env.example next to each). Set BETTER_AUTH_URL and NEXT_PUBLIC_APP_URL to
+# the public URL before building: NEXT_PUBLIC_* is inlined at build time.
+pnpm db:deploy     # apply migrations
+pnpm build
+pnpm start         # web (next start; PORT sets the port) and executor
 ```
 
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
+Keep the executor running under a supervisor (systemd or pm2), restarting on
+failure, and put a reverse proxy with HTTPS in front of the web port.
+`GET /api/health` reports PostgreSQL, Redis, and executor heartbeat status.
 
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
+### Environment
 
-```
-# With [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation) installed (recommended)
-turbo link
+| Variable | Service | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | web, executor, db | PostgreSQL connection string |
+| `REDIS_URL` | web, executor | Queue, webhook responses, heartbeat, and rate limiting |
+| `BETTER_AUTH_SECRET` | web | Required, 32+ random characters |
+| `BETTER_AUTH_URL`, `NEXT_PUBLIC_APP_URL` | web | Public URL of the app |
+| `CREDENTIALS_ENCRYPTION_KEY` | web, executor | Required, 32+ characters, same value in both. Changing it makes saved credentials unreadable |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | web | Optional Google sign-in |
+| `GOOGLE_GENERATIVE_AI_API_KEY`, `GOOGLE_GENERATIVE_AI_MODEL` | web | Optional AI workflow drafting (default model `gemini-3.5-flash-lite`) |
+| `AI_RATE_LIMIT_PER_HOUR`, `WEBHOOK_RATE_LIMIT` | web | Per user per hour / per workflow per minute |
+| `EXECUTOR_ALLOW_PRIVATE_NETWORK` | executor | Allow HTTP steps to reach private and internal addresses. Off by default |
+| `EXECUTOR_CONCURRENCY` | executor | Max concurrent workflow executions per worker (default `5`, max `50`) |
+| `EXECUTOR_HTTP_TIMEOUT_MS`, `EXECUTOR_NODE_TIMEOUT_MS` | executor | Per-request and per-step time limits |
 
-# Without [global `turbo`](https://turborepo.com/docs/getting-started/installation#global-installation), use your package manager
-npx turbo link
-yarn exec turbo link
-pnpm exec turbo link
-```
+## How a run works
 
-## Useful Links
+Paused workflows can be saved as incomplete drafts. Active workflows must
+pass validation when their graph changes. Pausing a workflow stops automatic
+triggers until you activate it again.
 
-Learn more about the power of Turborepo:
+1. Pressing Run, calling an active workflow's webhook URL, or a due schedule
+   creates an execution row and pushes it onto the `executions` Redis stream.
+2. The executor claims the message and walks the graph from the trigger. Steps
+   pass data with `{{Step name.field}}` expressions, route across True/False
+   conditions, Switch cases, and Loops, and skip untaken or failed branches.
+3. Steps requiring external services (Resend email, AI prompt) enforce
+   encrypted project credentials before running and never simulate execution.
+4. Each step's status, input, output, error, loop iterations, and duration are
+   persisted as soon as it finishes and shown live in the Runs tab.
 
-- [Tasks](https://turborepo.com/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.com/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.com/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.com/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.com/docs/reference/configuration)
-- [CLI Usage](https://turborepo.com/docs/reference/command-line-reference)
+### Step outputs
+
+Reference an earlier step with `{{Step name.path}}`. In JSON templates, use
+`{"count": {{Orders.count}}}` to keep the original value type or
+`{"title": "Order {{Orders.id}}"}` to insert escaped text.
+
+| Step | Output |
+| --- | --- |
+| Manual / Schedule | `{ event, triggeredAt }` / `{ event, mode, scheduledAt, timezone }` |
+| Webhook | `{ event, method, headers, query, body }` (sensitive auth/cookie headers are stripped) |
+| HTTP Request | `{ status, ok, headers, body }`; `body` is parsed JSON when possible. Supports Bearer, API Key, and Basic credentials, query params, retries, timeout, and continue-on-error |
+| Condition (If/Else) | `{ value, branch, results }`; routes `true` and `false` output handles |
+| Switch | `{ value, matchedCase, branch }`; routes matching case handle or `default` |
+| Transform | The reshaped object produced by field rules or a JSON template |
+| Loop (For Each) | Inside `item` branch: `{ item, index, total, isFirst, isLast }`; on `done` branch: `{ count, succeeded, failed, results }` |
+| Delay | `{ delayedMs, resumedAt }` |
+| Respond to Webhook | `{ statusCode, contentType, headers, body }` sent synchronously to the waiting webhook caller |
+| AI Prompt | `{ text, data?, model, usage? }` using an encrypted OpenAI, Anthropic, or Gemini credential |
+| Send Email | `{ id, to, subject }` via Resend using an encrypted Resend credential |
+
+## Security notes
+
+- Every API route checks the session and scopes queries to the signed-in user.
+- Credential values are encrypted with AES-256-GCM and are never returned by
+  the API.
+- HTTP Request steps cannot reach loopback, private, link-local, or metadata
+  addresses (including IPv4-mapped IPv6) unless `EXECUTOR_ALLOW_PRIVATE_NETWORK=true`,
+  and strip auth headers on cross-origin redirects.
+- Webhook triggers support optional Bearer token, Header secret, or HMAC-SHA256
+  signature verification, enforce configured HTTP methods (`405` + `Allow`),
+  rate limiting, and a 256 KiB payload limit.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `pnpm dev` | Web app and executor in watch mode |
+| `pnpm build` | Production build |
+| `pnpm start` | Run the built web app and the executor |
+| `pnpm db:deploy` | Apply migrations (production) |
+| `pnpm check-types` | Type-check every package |
+| `pnpm lint` | ESLint |
+| `pnpm test` | Bun test suites (editor, API helpers, actions, engine, network guard, encryption) |
